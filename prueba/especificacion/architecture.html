@@ -217,6 +217,14 @@
 <h2 id="database">5. Database</h2>
 <p class="lead">Six tables, all append-only. Amounts are <code>numeric(12,2)</code> in euros (the largest possible premium is 9,900.00). Statuses are derived from dates and rows (A4).</p>
 
+<h3 id="database-choice">5.0 Database choice and reason (S0.2 AC3)</h3>
+<table>
+  <tr><th>Topic</th><th>Text for the README</th></tr>
+  <tr><td>Decision taken</td><td><strong>Persistence: PostgreSQL 18.</strong> Real transactions, so a refused action saves nothing. Unique constraints stop one quote becoming two policies, even when two agents issue it at once (S2.1 AC4). Triggers keep the history append-only (NFR1). Amounts are stored as exact <code>numeric</code>, and date arithmetic is reliable. Data survives restarts in the named Docker volume <code>pgdata</code>. Flyway creates the same schema on every machine at start-up (A2, A3).</td></tr>
+  <tr><td>Options discarded</td><td><strong>H2 / in-memory:</strong> data isn't kept between runs, and its SQL differs from production. <strong>Document store:</strong> constraints and multi-row transactions are harder. <strong>Hibernate <code>ddl-auto</code></strong> for the schema: not reproducible and can't create triggers.</td></tr>
+  <tr><td>How it runs</td><td>Service <code>db</code> in <code>prueba/compose.yaml</code> (<code>postgres:18-alpine</code>, healthcheck <code>pg_isready</code>). The backend connects on start-up. <code>GET /api/status</code> reports <code>database</code> UP or DOWN, and <code>/actuator/health</code> returns 503 when the database can't be reached. Backend tests run against a real PostgreSQL 18 through Testcontainers.</td></tr>
+</table>
+
 <figure>
 <svg viewBox="0 0 1000 500" role="img" aria-label="Entity relationship diagram of quote, quote_review, policy, policy_version, premium_movement and premium_movement_line">
   <style>
@@ -601,7 +609,7 @@
 <table>
   <tr><th>Item</th><th>Covered by</th></tr>
   <tr><td>ENUNCIADO Goal: "Choose the persistence that suits you and explain why"</td><td>§3 A2, §5</td></tr>
-  <tr><td>S0.2 AC3: database choice and reason written down</td><td>§3 A2</td></tr>
+  <tr><td>S0.2 AC3: database choice and reason written down</td><td>§3 A2, §5.0</td></tr>
   <tr><td>ENUNCIADO Delivery: specification before implementation (scope)</td><td>§2–§8</td></tr>
   <tr><td>Mandatory stack (Java 21, Spring Boot 4, Angular 22, PostgreSQL 18, Compose)</td><td>§2, §4</td></tr>
   <tr><td>NFR1, NFR2</td><td>§5.2, §6</td></tr>
