@@ -1,0 +1,154 @@
+# Verification log — tests run per task
+
+> **This is not a QA test.** It is the developer's record of the checks run while building each task: the automated tests added and the manual checks made, with their results. It shows what was verified and how. It does not replace an independent QA pass against the acceptance criteria.
+
+**Where the tests live:** next to the code, as the statement allows (README explains where).
+- Backend: `src/backend/src/test/java/…` → `cd src/backend && ./mvnw verify` (needs Docker running for Testcontainers).
+- Frontend: `src/frontend/src/**/*.spec.ts` → `cd src/frontend && npm test -- --watch=false`.
+
+How to run the app for manual checks: [`../README.md`](../README.md).
+
+---
+
+## Epic 0 — Application foundation
+
+### Summary
+
+| Task | Automated tests added | Manual checks | Result | Defects found |
+|---|---|---|---|---|
+| T0.1 | 2 backend | Backend run locally, status called | Pass | — |
+| T0.2 | 6 backend (+1 updated) | Database stopped and started under a running backend | Pass | — |
+| T0.3 | — (document) | HTML parses | Pass | — |
+| T0.4 | 4 frontend | Pages rendered in headless Chrome | Pass | — |
+| T0.5 | 8 frontend | Full stack with database down and backend down | Pass | 1, fixed before commit |
+| T0.6 | — (infrastructure) | Clean build and start with Compose; restart | Pass | 1, found in the Epic 0 run, fixed |
+| T0.7 | — (document) | Written steps followed literally | Pass | — |
+| T0.8 | 6 backend | Covered in the Epic 0 run | Pass | — |
+| T0.9, T0.10 | — (documents) | Not recorded in this log (done before it was started) | — | — |
+| T0.11 | — (document) | HTML parses; page rendered; cross-references checked | Pass | 2, fixed before commit |
+| **Epic 0 run** | — | End to end on a fresh volume | Pass | see T0.6 |
+
+**Totals at the end of Epic 0:** backend 13 tests, frontend 12 tests, all passing.
+
+### T0.1 — Backend starts and answers "is it running?" (S0.1)
+
+| Check | How | Result |
+|---|---|---|
+| `GET /api/status` answers success | MockMvc test `statusAnswersUp` | 200, `{"status":"UP"}` |
+| Actuator health is up | MockMvc test `actuatorHealthIsUp` | 200, `UP` |
+| AC1: starts locally without errors | `./mvnw spring-boot:run` | Started in 0.56 s, no errors |
+| AC2: answers "is it running?" | `curl localhost:8080/api/status` | `{"status":"UP"}` |
+
+`./mvnw verify`: 3 tests, 0 failures.
+
+### T0.2 — Backend connects to the database; status reports it up or down (S0.2)
+
+| Check | How | Result |
+|---|---|---|
+| Up when the database answers | Unit `StatusServiceTests.upWhenDatabaseAnswers` (mocked `DataSource`) | `UP/UP` |
+| Down when the database can't be reached | Unit `downWhenDatabaseCannotBeReached` (connection throws) | `DOWN/DOWN` |
+| Down when the connection is not valid | Unit `downWhenConnectionIsNotValid` | `database: DOWN` |
+| Endpoint still answers 200 when the database is down | `@WebMvcTest StatusControllerTests` | 200, `DOWN/DOWN` |
+| AC1, AC2 against a real PostgreSQL 18 | `StatusIntegrationTests` (Testcontainers) | `UP/UP`; health 200 |
+| Whole context starts with a database | `BackendApplicationTests.contextLoads` (Testcontainers) | Pass |
+| Real app, database up | `docker compose up db` + `spring-boot:run`, `curl` | `UP/UP`, health 200; Flyway connected to PostgreSQL 18.7 |
+| Real app, database stopped | `docker compose stop db`, `curl` | `DOWN/DOWN` in 0.02 s; health 503 |
+| Real app, database back | `docker compose start db`, `curl` | `UP/UP` without restarting the backend |
+
+`./mvnw verify`: 7 tests, 0 failures.
+
+### T0.3 — Database choice and reason written down (S0.2 AC3)
+
+Document task (`especificacion/architecture.html` §5.0). Checked that the page parses as HTML and that the traceability row points to §3 A2 and §5.0.
+
+### T0.4 — Home page with Northgate Cover name and placeholders (S0.3)
+
+| Check | How | Result |
+|---|---|---|
+| Name and navigation (Home, Quotes, Policies) | `app.spec.ts` | Pass |
+| AC2: home shows Quotes and Policies placeholders | `app.spec.ts` | Pass |
+| `/quotes` and `/policies` open their placeholder page | `app.spec.ts` (2 cases) | Pass |
+| Production build | `ng build` | Pass, about 60 kB transferred on first load |
+| AC1: opens in the browser | `ng serve` + headless Chrome screenshots of `/` and `/quotes` | Rendered as designed |
+
+`ng test`: 4 tests, 0 failures.
+
+### T0.5 — Home page shows "connected" / "not connected" (S0.4)
+
+| Check | How | Result |
+|---|---|---|
+| Connected when backend and database are UP | `status.service.spec.ts` (HTTP mocked) | `connected` |
+| Not connected when the database is DOWN | `status.service.spec.ts` | `not-connected` |
+| Not connected on network error | `status.service.spec.ts` | `not-connected` |
+| Not connected on an error response (502) | `status.service.spec.ts` | `not-connected` |
+| Badge texts: Checking…, Connected, Not connected | `connection-status.spec.ts` (3 cases) | Pass |
+| Badge shown on the home page | `app.spec.ts` | Pass |
+| AC1 end to end | Database + backend + `ng serve`, screenshot | "Connected" (green) |
+| Database stopped | `docker compose stop db`, screenshot | "Not connected" (red) |
+| AC2: backend stopped | Backend killed; proxy returned 502; screenshot | "Not connected" (red) |
+
+`ng test`: 12 tests, 0 failures.
+
+**Defect found and fixed before commit:** the first status check waited for a timer tick, so the badge stayed on "Checking…" longer than needed (caught by the `app.spec.ts` test). Fixed: the first check now runs immediately on load, then every 10 s.
+
+### T0.6 — One command starts everything (S0.5)
+
+| Check | How | Result |
+|---|---|---|
+| Clean machine | `docker compose down -v`, `docker compose build --no-cache` | Both images built |
+| All services healthy | `docker compose up -d --wait`, `docker compose ps` | db, backend, frontend `healthy` |
+| Status through nginx | `curl localhost:8080/api/status` | `UP/UP` |
+| Direct link to a frontend route | `curl localhost:8080/policies` | 200 (served by `index.html`) |
+| AC1: home page shows "connected" | Headless Chrome screenshot of `localhost:8080` | "Connected" |
+| Restart keeps data volume | `docker compose down` then `up`; `docker volume ls` | Healthy again; `pgdata` kept |
+| Image sizes | `docker image ls` | backend 399 MB, frontend 92 MB |
+
+**Defect found in the Epic 0 run, fixed in `9ea517e`:** with the backend container stopped, nginx waited its default 60 s before answering 504, so any future screen would hang for a minute. Fixed with `proxy_connect_timeout 3s`. Retest: 504 after 3.01 s; status back to `UP/UP` after the backend restarted.
+
+### T0.7 — Run without containers, following written steps (S0.5)
+
+Followed `prueba/README.md` Option B exactly as written:
+
+| Step | Result |
+|---|---|
+| `docker compose up -d --wait db` | Database healthy |
+| `./mvnw spring-boot:run` | `curl localhost:8080/api/status` → `UP/UP` |
+| `npm ci && npm start` | `curl localhost:4200/api/status` → `UP/UP` (through the dev proxy) |
+| `npm test -- --watch=false` | 12 tests passed |
+
+### T0.8 — Every API error in one machine-readable format (S1.3 AC3 groundwork)
+
+| Check | How | Result |
+|---|---|---|
+| Invalid input lists every field error at once | `ApiExceptionHandlerTests.invalidInputListsEveryFieldError` | 400, `problem+json`, `VALIDATION_FAILED`, `errors[]` for both fields with their messages |
+| Body that is not JSON | `unreadableBodyIsMalformedRequest` | 400, `MALFORMED_REQUEST` |
+| Unknown endpoint | `unknownEndpointIsNotFound` | 404, `NOT_FOUND` |
+| Wrong HTTP method | `wrongMethodIsMethodNotAllowed` | 405, `METHOD_NOT_ALLOWED` |
+| Business refusal keeps its status, code and detail | `businessRefusalKeepsItsStatusCodeAndDetail` | 409, `QUOTE_ALREADY_ISSUED`, detail kept |
+| Unexpected error hides internals | `unexpectedErrorHidesInternals` | 500, `INTERNAL_ERROR`, internal message not exposed |
+
+`./mvnw verify`: 13 tests, 0 failures.
+
+### T0.11 — API contract page
+
+Document task (`especificacion/api-contract.html`). Checks: the page parses as HTML; rendered in headless Chrome; error shape compared with the live T0.8 responses.
+
+**Found and fixed before commit:** (1) the contract listed an `instance` property the running backend does not send; removed so the contract matches the code. (2) Two cross-references pointed to unnumbered subsections, and the sticky menu covered headings when following a link; both fixed.
+
+### Epic 0 end-to-end run
+
+Run after T0.8 on a fresh data volume (`docker compose down -v`, then `docker compose up --build -d --wait`).
+
+| Check | Result |
+|---|---|
+| All three containers healthy | Pass |
+| `GET /api/status` | `{"status":"UP","database":"UP"}` |
+| `GET /` and `GET /policies` | 200, `text/html` |
+| `GET /api/nope` | 404, `application/problem+json`, `"code":"NOT_FOUND"` |
+| `POST /api/status` | 405, `application/problem+json`, `"code":"METHOD_NOT_ALLOWED"`, `Allow: GET` |
+| Database stopped / started | `DOWN/DOWN`, badge "Not connected" / `UP/UP`, badge "Connected" |
+| Backend stopped / started | 504, badge "Not connected" / `UP/UP`, badge "Connected" |
+| Backend tests | 13, 0 failures |
+| Frontend tests | 12, 0 failures |
+
+One defect found (nginx 60 s wait, see T0.6), fixed and retested.

@@ -56,6 +56,7 @@ Options A and B both use host port 8080 (Option A for the frontend, Option B for
 | Frontend | `cd src/frontend && npm test -- --watch=false` | Vitest unit and component tests |
 
 Tests live next to the code (`src/backend/src/test`, `src/frontend/src/**/*.spec.ts`).
+What was tested for each task, with results: [`tests/verification-log.md`](tests/verification-log.md).
 
 ## Configuration
 
