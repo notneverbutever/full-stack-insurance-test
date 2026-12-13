@@ -2,8 +2,10 @@ package com.northgate.cover.rating;
 
 import java.math.BigDecimal;
 
+import com.northgate.cover.shared.Labeled;
+
 /** The four business types and their rate per 1,000 of insured value (statement, rating rules). */
-public enum BusinessType {
+public enum BusinessType implements Labeled {
 
 	OFFICE("Office", "1.20"),
 	RETAIL_SHOP("Retail shop", "2.10"),
@@ -19,6 +21,7 @@ public enum BusinessType {
 		this.ratePerThousand = new BigDecimal(ratePerThousand);
 	}
 
+	@Override
 	public String label() {
 		return label;
 	}

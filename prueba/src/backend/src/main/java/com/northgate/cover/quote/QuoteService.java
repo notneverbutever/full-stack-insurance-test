@@ -23,9 +23,9 @@ public class QuoteService {
 
 	@Transactional
 	public QuoteResponse create(CreateQuoteRequest request) {
-		Quote quote = Quote.create(request.businessName().strip(), request.businessType(), request.insuredValue(),
+		Quote quote = Quote.create(request.businessName(), request.businessType(), request.insuredValue(),
 				request.startDate(), ratingCalculator.annualPremium(request.businessType(), request.insuredValue()),
-				request.createdBy().strip(), clock.today(), clock.now());
+				request.createdBy(), clock.today(), clock.now());
 		return QuoteResponse.from(quotes.save(quote), clock.today());
 	}
 

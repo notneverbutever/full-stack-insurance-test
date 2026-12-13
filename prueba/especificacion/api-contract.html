@@ -103,7 +103,7 @@
   <tr><td><code>errors</code></td><td>only with <code>VALIDATION_FAILED</code></td><td>Every field problem found, all at once (S1.3 AC2). Each item is <code>{ "field", "message" }</code>. <code>field</code> is the request property name (form control); it is <code>null</code> for a problem with the request as a whole, shown at the top of the form.</td></tr>
 </table>
 
-<div class="note">Built so far (T0.8): the shape, <code>VALIDATION_FAILED</code> with <code>errors[]</code> for Bean Validation, the generic codes (<code>MALFORMED_REQUEST</code>, <code>NOT_FOUND</code>, <code>METHOD_NOT_ALLOWED</code>, <code>UNSUPPORTED_MEDIA_TYPE</code>, <code>NOT_ACCEPTABLE</code>, <code>INTERNAL_ERROR</code>) and business refusals through <code>ApiException</code>. Wrong-type values reported under their field arrive with T1.3; each business code with the task that raises it.</div>
+<div class="note">Built so far (T0.8): the shape, <code>VALIDATION_FAILED</code> with <code>errors[]</code> for Bean Validation, the generic codes (<code>MALFORMED_REQUEST</code>, <code>NOT_FOUND</code>, <code>METHOD_NOT_ALLOWED</code>, <code>UNSUPPORTED_MEDIA_TYPE</code>, <code>NOT_ACCEPTABLE</code>, <code>INTERNAL_ERROR</code>) and business refusals through <code>ApiException</code>. Since T1.3: wrong-type values reported under their field, and the quote's input rules. Each business code arrives with the task that raises it.</div>
 
 <h3>2.2 Status codes and order of checks</h3>
 <table>
@@ -155,6 +155,7 @@
   <tr><td><code>decision</code></td><td>Decision must be Approve or Decline.</td><td>S6.1 AC1</td></tr>
   <tr><td><code>today</code></td><td>Demo date must be after 10 Mar 2027.</td><td>D29 (forward only) <span class="tag warn">T1</span></td></tr>
   <tr><td><code>page</code></td><td>Page must be 0 or more.</td><td>D14</td></tr>
+  <tr><td>any field, value of the wrong type</td><td>[Label] must be a number. · [Label] must be a valid date. · [Label] must be one of: [labels]. (e.g. "Business type must be one of: Office, Retail shop, Restaurant, Workshop.")</td><td>§2.2; label taken from the field name</td></tr>
 </table>
 
 <h3>2.5 Examples</h3>

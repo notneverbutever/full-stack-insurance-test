@@ -36,4 +36,13 @@ class QuoteTests {
 		assertThat(quote.stateOn(CREATED_ON.plusDays(30))).isEqualTo(QuoteState.EXPIRED);
 	}
 
+	@Test
+	void leapDayStartEndsOn28FebruaryNextYear() {
+		// D27 / T4 at quote level (start-date window aside)
+		Quote leap = Quote.create("Leap Ltd", BusinessType.OFFICE, new BigDecimal("100000.00"),
+				LocalDate.of(2028, 2, 29), new BigDecimal("150.00"), "Ana López", LocalDate.of(2028, 1, 10),
+				Instant.parse("2028-01-10T09:00:00Z"));
+		assertThat(leap.getTermEnd()).isEqualTo(LocalDate.of(2029, 2, 28));
+	}
+
 }

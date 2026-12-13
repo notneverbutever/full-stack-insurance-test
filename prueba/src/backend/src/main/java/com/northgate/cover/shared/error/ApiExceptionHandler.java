@@ -1,6 +1,10 @@
 package com.northgate.cover.shared.error;
 
+import java.time.LocalDate;
+import java.time.temporal.Temporal;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -12,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -19,6 +24,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import com.northgate.cover.shared.Labeled;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 /**
  * The single API error format (RFC 9457 Problem Details, NFR2): every error carries
@@ -68,6 +78,24 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		return validationProblem(ex, headers, status, request, errors);
 	}
 
+	/**
+	 * A value of the wrong type (a date that is not a date, a business type that does not exist) is an
+	 * input error under its field, not a malformed request; a body that is not JSON stays MALFORMED_REQUEST.
+	 */
+	@Override
+	protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		MismatchedInputException mismatch = mismatchedInput(ex);
+		if (mismatch != null) {
+			String field = fieldName(mismatch);
+			if (field != null) {
+				return validationProblem(ex, headers, status, request,
+						List.of(new FieldError(field, wrongTypeMessage(field, mismatch.getTargetType()))));
+			}
+		}
+		return super.handleHttpMessageNotReadable(ex, headers, status, request);
+	}
+
 	/** Adds the default {@code code} to every framework error that does not have one yet. */
 	@Override
 	protected ResponseEntity<Object> handleExceptionInternal(Exception ex, @Nullable Object body, HttpHeaders headers,
@@ -94,6 +122,49 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 				result.getFieldErrors().stream().map(error -> new FieldError(error.getField(), message(error))),
 				result.getGlobalErrors().stream().map(error -> new FieldError(null, message(error))))
 			.toList();
+	}
+
+	/** Jackson's error carries the field path; its own cause (e.g. a date parse error) does not. */
+	private static @Nullable MismatchedInputException mismatchedInput(Throwable ex) {
+		for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+			if (cause instanceof MismatchedInputException mismatch) {
+				return mismatch;
+			}
+		}
+		return null;
+	}
+
+	private static @Nullable String fieldName(JacksonException ex) {
+		return ex.getPath()
+			.stream()
+			.map(JacksonException.Reference::getPropertyName)
+			.filter(name -> name != null)
+			.reduce((first, second) -> first + "." + second)
+			.orElse(null);
+	}
+
+	private static String wrongTypeMessage(String field, @Nullable Class<?> type) {
+		String label = label(field);
+		if (type != null && type.isEnum()) {
+			String values = Arrays.stream(type.getEnumConstants())
+				.map(value -> value instanceof Labeled labeled ? labeled.label() : String.valueOf(value))
+				.collect(Collectors.joining(", "));
+			return label + " must be one of: " + values + ".";
+		}
+		if (type != null && (LocalDate.class.equals(type) || Temporal.class.isAssignableFrom(type))) {
+			return label + " must be a valid date.";
+		}
+		if (type != null && (Number.class.isAssignableFrom(type) || type.isPrimitive())) {
+			return label + " must be a number.";
+		}
+		return label + " has a value that is not valid.";
+	}
+
+	/** "insuredValue" → "Insured value" (field names follow the form controls, see the API contract). */
+	static String label(String field) {
+		String last = field.substring(field.lastIndexOf('.') + 1);
+		String words = last.replaceAll("([a-z0-9])([A-Z])", "$1 $2").toLowerCase();
+		return Character.toUpperCase(words.charAt(0)) + words.substring(1);
 	}
 
 	private static String message(MessageSourceResolvable error) {

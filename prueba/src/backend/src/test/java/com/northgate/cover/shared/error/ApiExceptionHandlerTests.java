@@ -62,6 +62,24 @@ class ApiExceptionHandlerTests {
 	}
 
 	@Test
+	void wrongTypeIsAFieldErrorNamingTheAllowedValues() throws Exception {
+		mvc.perform(post("/api/sample").contentType(MediaType.APPLICATION_JSON)
+			.content("""
+					{"businessName": "Taller", "insuredValue": "lots"}"""))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(ErrorCode.VALIDATION_FAILED))
+			.andExpect(jsonPath("$.errors[0].field").value("insuredValue"))
+			.andExpect(jsonPath("$.errors[0].message").value("Insured value must be a number."));
+	}
+
+	@Test
+	void labelsComeFromTheFieldName() {
+		org.assertj.core.api.Assertions.assertThat(ApiExceptionHandler.label("insuredValue")).isEqualTo("Insured value");
+		org.assertj.core.api.Assertions.assertThat(ApiExceptionHandler.label("startDate")).isEqualTo("Start date");
+		org.assertj.core.api.Assertions.assertThat(ApiExceptionHandler.label("quote.businessType")).isEqualTo("Business type");
+	}
+
+	@Test
 	void unknownEndpointIsNotFound() throws Exception {
 		mvc.perform(get("/api/does-not-exist"))
 			.andExpect(status().isNotFound())

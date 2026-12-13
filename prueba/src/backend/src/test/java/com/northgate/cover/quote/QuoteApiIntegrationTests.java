@@ -79,17 +79,6 @@ class QuoteApiIntegrationTests {
 	}
 
 	@Test
-	void leapDayStartEndsOn28February() throws Exception {
-		// D27 / T4. Start date checks against today arrive in T1.3; here only the term is checked.
-		mvc.perform(post("/api/quotes").contentType(MediaType.APPLICATION_JSON).content("""
-				{"businessName": "Leap Ltd", "businessType": "OFFICE", "insuredValue": "100000.00",
-				 "startDate": "2028-02-29", "createdBy": "Ana López"}"""))
-			.andExpect(status().isCreated())
-			.andExpect(jsonPath("$.termEnd").value("2029-02-28"))
-			.andExpect(jsonPath("$.annualPremium").value("150.00"));
-	}
-
-	@Test
 	void namesAreSavedWithoutSurroundingSpaces() throws Exception {
 		mvc.perform(post("/api/quotes").contentType(MediaType.APPLICATION_JSON).content("""
 				{"businessName": "  Taller Ruiz  ", "businessType": "WORKSHOP", "insuredValue": "600000.00",

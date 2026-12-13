@@ -163,6 +163,7 @@ One defect found (nginx 60 s wait, see T0.6), fixed and retested.
 |---|---|---|---|---|
 | T1.1 | 29 backend (unit) | Expected values recomputed independently | Pass | — |
 | T1.2 | 17 backend (unit + integration), 8 frontend | API through nginx; database rows; form submitted in a real browser | Pass | 1 found in the manual run, fixed before commit; 1 test mock fixed |
+| T1.3 | 30 backend (integration + handler), 1 moved | Whole boundary table against the running stack on the real date | Pass | 1 found by tests, fixed before commit |
 
 ### T1.1 — Same premium for every business type and insured value (S1.1)
 
@@ -231,3 +232,42 @@ T1.1 has no endpoint or screen yet: T1.2 uses the calculator to price a quote cr
 **Test fixed:** the new time-zone test used a mocked `DataSource` that returned no connection, which a real one never does; the mock now behaves like an unreachable database.
 
 **Not in T1.2 (by design):** value ranges and the start-date window (T1.3), messages under each field (T1.4), review mark (T1.5, T1.6), quote list (T1.7). Until T1.3, out-of-range values are refused only by the database checks.
+
+### T1.3 — Invalid quote details are refused at every boundary (S1.2 AC2–AC5, D25)
+
+**Automated, backend** (`./mvnw verify`: 88 tests, 0 failures). `QuoteValidationIntegrationTests` (27) on PostgreSQL with T fixed at 10 Mar 2027:
+
+| S1.2 boundary row | Value | Expected | Result |
+|---|---|---|---|
+| Insured value | 9,999.99 | Refused: "Insured value must be between 10,000.00 and 2,000,000.00." | Pass |
+| Insured value | 10,000.00 | Accepted | Pass |
+| Insured value | 2,000,000.00 | Accepted | Pass |
+| Insured value | 2,000,000.01 | Refused (same message) | Pass |
+| Start date | T−1 (9 Mar 2027) | Refused: "Start date must be between 10 Mar 2027 and 9 May 2027." | Pass |
+| Start date | T (10 Mar 2027) | Accepted | Pass |
+| Start date | T+60 (9 May 2027) | Accepted | Pass |
+| Start date | T+61 (10 May 2027) | Refused (same message) | Pass |
+| Business name | empty / only spaces | Refused: "Business name is required." | Pass |
+| Business name | 201 characters | Refused: "Business name must be at most 200 characters." | Pass |
+
+Also checked: 200 characters with spaces around them accepted and saved without the spaces (D25); each of the four business types accepted, an unknown one ("FARM") refused with the allowed labels (AC4); 0 and negative values refused; more than two decimals refused; creator name empty or 201 characters refused; a value of the wrong type ("a lot", "next week") refused **under its field**; a body that is not JSON still `MALFORMED_REQUEST`; **S1.3 "Try it"**: 5,000.00 with T+61 returns both messages together; **refusal point 1**: three refused requests leave the quote count unchanged.
+
+`ApiExceptionHandlerTests` (+2): wrong-type value becomes a field error; field labels derived from field names ("insuredValue" → "Insured value").
+
+**Defect found by the tests, fixed before commit:** a date that is not a date came back as `MALFORMED_REQUEST` at the top instead of under its field. The handler looked at the deepest cause (Java's date-parse error), which does not know the field; it now walks the cause chain to Jackson's error, which does.
+
+**Test moved:** the T1.2 API test with a 29 Feb 2028 start is now (correctly) refused by the start-date window, since T is fixed at 10 Mar 2027. The leap-day term stays covered by `TermTests` and a new `QuoteTests.leapDayStartEndsOn28FebruaryNextYear`.
+
+**Manual, full stack in Compose** (real T = 13 Dec 2026, so T+60 = 11 Feb 2027):
+
+| Input | Result |
+|---|---|
+| Insured value 9,999.99 / 10,000.00 / 2,000,000.00 / 2,000,000.01 | 400 / 201 (premium 150.00) / 201 (premium 9,900.00) / 400 |
+| Start date 12 Dec 2026 / 13 Dec 2026 / 11 Feb 2027 / 12 Feb 2027 | 400 / 201 / 201 / 400; message "Start date must be between 13 Dec 2026 and 11 Feb 2027." |
+| Business name "   " / 201 characters | 400 required / 400 at most 200 |
+| Business type "FARM" | 400 "Business type must be one of: Office, Retail shop, Restaurant, Workshop." |
+| Start date "tomorrow" | 400 "Start date must be a valid date." under `startDate` |
+| Insured value 250,000.005 | 400 "Insured value must have at most two decimals." |
+| S1.3 "Try it": 5,000.00 + T+61 | 400 with both field errors |
+
+**Not in T1.3 (by design):** the form still shows only the top message ("Some details are not valid."); messages under each field, several at once with input kept, arrive with T1.4.
