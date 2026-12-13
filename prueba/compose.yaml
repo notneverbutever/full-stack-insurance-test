@@ -1,5 +1,5 @@
-# T0.2: database only, for the dev loop (docker compose up db).
-# T0.6 adds the backend and frontend services.
+# Whole app: docker compose up --build  ->  http://localhost:${FRONTEND_PORT:-8080}
+# Dev loop (database only): docker compose up db
 name: northgate-cover
 
 services:
@@ -10,7 +10,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-northgate}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-northgate}
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432" # for the non-container dev loop
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
@@ -18,6 +18,35 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  backend:
+    build: ./src/backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-northgate}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-northgate}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-northgate}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
+      retries: 6
+
+  frontend:
+    build: ./src/frontend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ > /dev/null"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
 
 volumes:
   pgdata:
