@@ -1,13 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { of } from 'rxjs';
 import { App } from './app';
+import { StatusService } from './status/status.service';
 import { routes } from './app.routes';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes)],
+      providers: [provideRouter(routes), { provide: StatusService, useValue: { check: () => of('connected') } }],
     }).compileComponents();
   });
 
@@ -23,6 +25,11 @@ describe('App', () => {
     expect(page.querySelector('.brand')?.textContent).toContain('Northgate Cover');
     const links = Array.from(page.querySelectorAll('nav a')).map((a) => a.textContent?.trim());
     expect(links).toEqual(['Home', 'Quotes', 'Policies']);
+  });
+
+  it('home page shows the connection status', async () => {
+    const page = await renderAt('/');
+    expect(page.querySelector('app-connection-status')?.textContent).toContain('Connected');
   });
 
   it('home page shows placeholders for Quotes and Policies', async () => {
