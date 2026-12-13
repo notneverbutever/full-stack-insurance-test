@@ -30,7 +30,8 @@ class StatusIntegrationTests {
 			.andExpect(status().isOk())
 			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
 			.andExpect(jsonPath("$.status").value("UP"))
-			.andExpect(jsonPath("$.database").value("UP"));
+			.andExpect(jsonPath("$.database").value("UP"))
+			.andExpect(jsonPath("$.today").isString());
 	}
 
 	@Test

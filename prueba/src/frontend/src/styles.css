@@ -4,6 +4,8 @@
   --border: #d5dae3;
   --bg: #f6f7f9;
   --text: #1d2433;
+  --danger: #b42318;
+  --accent-soft: #e6eef8;
 }
 
 * {
@@ -16,4 +18,8 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
+}
+
+a {
+  color: var(--brand);
 }

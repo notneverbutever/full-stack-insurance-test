@@ -9,6 +9,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import com.northgate.cover.shared.time.BusinessClock;
+
 @Service
 public class StatusService {
 
@@ -18,12 +20,15 @@ public class StatusService {
 
 	private final DataSource dataSource;
 
-	StatusService(DataSource dataSource) {
+	private final BusinessClock clock;
+
+	StatusService(DataSource dataSource, BusinessClock clock) {
 		this.dataSource = dataSource;
+		this.clock = clock;
 	}
 
 	public StatusResponse current() {
-		return StatusResponse.of(databaseReachable() ? ComponentStatus.UP : ComponentStatus.DOWN);
+		return StatusResponse.of(databaseReachable() ? ComponentStatus.UP : ComponentStatus.DOWN, clock.today());
 	}
 
 	private boolean databaseReachable() {

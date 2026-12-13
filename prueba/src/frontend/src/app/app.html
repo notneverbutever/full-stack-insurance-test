@@ -2,7 +2,8 @@
   <a class="brand" routerLink="/">Northgate Cover</a>
   <nav aria-label="Main">
     <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
-    <a routerLink="/quotes" routerLinkActive="active">Quotes</a>
+    <a routerLink="/quotes/new" routerLinkActive="active">New quote</a>
+    <a routerLink="/quotes" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Quotes</a>
     <a routerLink="/policies" routerLinkActive="active">Policies</a>
   </nav>
   <app-connection-status class="connection" />

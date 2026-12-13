@@ -24,7 +24,7 @@ describe('App', () => {
     const page = await renderAt('/');
     expect(page.querySelector('.brand')?.textContent).toContain('Northgate Cover');
     const links = Array.from(page.querySelectorAll('nav a')).map((a) => a.textContent?.trim());
-    expect(links).toEqual(['Home', 'Quotes', 'Policies']);
+    expect(links).toEqual(['Home', 'New quote', 'Quotes', 'Policies']);
   });
 
   it('home page shows the connection status', async () => {

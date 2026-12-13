@@ -22,12 +22,13 @@ class StatusControllerTests {
 
 	@Test
 	void reportsDatabaseDownWithSuccessResponse() throws Exception {
-		given(statusService.current()).willReturn(StatusResponse.of(ComponentStatus.DOWN));
+		given(statusService.current()).willReturn(StatusResponse.of(ComponentStatus.DOWN, java.time.LocalDate.of(2027, 3, 10)));
 
 		mvc.perform(get("/api/status"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.status").value("DOWN"))
-			.andExpect(jsonPath("$.database").value("DOWN"));
+			.andExpect(jsonPath("$.database").value("DOWN"))
+			.andExpect(jsonPath("$.today").value("2027-03-10"));
 	}
 
 }

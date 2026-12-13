@@ -7,15 +7,25 @@ import static org.mockito.Mockito.mock;
 import java.sql.Connection;
 import java.sql.SQLException;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.Test;
+
+import com.northgate.cover.shared.time.BusinessClock;
 
 class StatusServiceTests {
 
 	private final DataSource dataSource = mock(DataSource.class);
 
-	private final StatusService service = new StatusService(dataSource);
+	private static final LocalDate TODAY = LocalDate.of(2027, 3, 10);
+
+	private final StatusService service = new StatusService(dataSource,
+			new BusinessClock(Clock.fixed(Instant.parse("2027-03-10T23:30:00Z"), ZoneOffset.UTC)));
 
 	@Test
 	void upWhenDatabaseAnswers() throws SQLException {
@@ -23,14 +33,14 @@ class StatusServiceTests {
 		given(dataSource.getConnection()).willReturn(connection);
 		given(connection.isValid(2)).willReturn(true);
 
-		assertThat(service.current()).isEqualTo(new StatusResponse(ComponentStatus.UP, ComponentStatus.UP));
+		assertThat(service.current()).isEqualTo(new StatusResponse(ComponentStatus.UP, ComponentStatus.UP, TODAY));
 	}
 
 	@Test
 	void downWhenDatabaseCannotBeReached() throws SQLException {
 		given(dataSource.getConnection()).willThrow(new SQLException("Connection refused"));
 
-		assertThat(service.current()).isEqualTo(new StatusResponse(ComponentStatus.DOWN, ComponentStatus.DOWN));
+		assertThat(service.current()).isEqualTo(new StatusResponse(ComponentStatus.DOWN, ComponentStatus.DOWN, TODAY));
 	}
 
 	@Test
@@ -40,6 +50,16 @@ class StatusServiceTests {
 		given(connection.isValid(2)).willReturn(false);
 
 		assertThat(service.current().database()).isEqualTo(ComponentStatus.DOWN);
+	}
+
+	@Test
+	void reportsTodayInTheConfiguredZone() throws SQLException {
+		given(dataSource.getConnection()).willThrow(new SQLException("not needed here"));
+		// 23:30 UTC on 10 Mar is already 11 Mar in Madrid: the zone decides "today" (OS6)
+		Clock madrid = Clock.fixed(Instant.parse("2027-03-10T23:30:00Z"), java.time.ZoneId.of("Europe/Madrid"));
+		StatusService inMadrid = new StatusService(dataSource, new BusinessClock(madrid));
+
+		assertThat(inMadrid.current().today()).isEqualTo(LocalDate.of(2027, 3, 11));
 	}
 
 }

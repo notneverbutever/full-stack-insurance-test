@@ -1,0 +1,31 @@
+<h1>New quote</h1>
+
+@if (error(); as message) {
+  <p class="form-error" role="alert">{{ message }}</p>
+}
+
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <label for="businessName">Business name</label>
+  <input id="businessName" formControlName="businessName" autocomplete="organization" />
+
+  <label for="businessType">Business type</label>
+  <select id="businessType" formControlName="businessType">
+    <option value="" disabled>Choose a business type</option>
+    @for (type of businessTypes; track type.value) {
+      <option [value]="type.value">{{ type.label }}</option>
+    }
+  </select>
+
+  <label for="insuredValue">Insured value (€)</label>
+  <input id="insuredValue" formControlName="insuredValue" inputmode="decimal" placeholder="e.g. 250000.00" />
+
+  <label for="startDate">Start date</label>
+  <input id="startDate" type="date" formControlName="startDate" />
+
+  <label for="createdBy">Your name</label>
+  <input id="createdBy" formControlName="createdBy" autocomplete="name" />
+
+  <button type="submit" [disabled]="submitting()">
+    {{ submitting() ? 'Creating…' : 'Create quote' }}
+  </button>
+</form>

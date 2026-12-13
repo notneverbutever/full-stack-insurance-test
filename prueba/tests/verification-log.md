@@ -162,6 +162,7 @@ One defect found (nginx 60 s wait, see T0.6), fixed and retested.
 | Task | Automated tests added | Manual checks | Result | Defects found |
 |---|---|---|---|---|
 | T1.1 | 29 backend (unit) | Expected values recomputed independently | Pass | — |
+| T1.2 | 17 backend (unit + integration), 8 frontend | API through nginx; database rows; form submitted in a real browser | Pass | 1 found in the manual run, fixed before commit; 1 test mock fixed |
 
 ### T1.1 — Same premium for every business type and insured value (S1.1)
 
@@ -183,3 +184,50 @@ Pure domain class `RatingCalculator` (no Spring, no database, A5), tested in `Ra
 `./mvnw verify`: 42 tests, 0 failures.
 
 T1.1 has no endpoint or screen yet: T1.2 uses the calculator to price a quote created by the agent.
+
+### T1.2 — Agent creates a valid quote and sees its premium, term and last valid date (S1.2 AC1, AC6–AC8)
+
+**Automated, backend** (`./mvnw verify`: 59 tests, 0 failures):
+
+| Check | Test | Result |
+|---|---|---|
+| Term ends the day before the same date a year later; days counted (365/366) | `TermTests` (7 cases), incl. 15 Mar 2027 → 14 Mar 2028 (AC8 example), 28 Feb 2027 → 27 Feb 2028 | Pass |
+| T4 / D27: 29 Feb 2028 → 28 Feb 2029 (366 days) | `TermTests` | Pass |
+| AC7: last valid date = C+29; Open through C+29, Expired at C+30 (D9) | `QuoteTests` (3) | Pass |
+| AC1, AC6–AC8 end to end on PostgreSQL, today fixed at 10 Mar 2027 | `QuoteApiIntegrationTests.createsAQuoteAndShowsPremiumTermAndLastValidDate`: 201, relative `Location`, premium 2,970.00, term end 14 Mar 2028, last valid 8 Apr 2027, creator recorded, server-set `createdAt` | Pass |
+| Saved quote opens again at its `Location`; insured value sent as a number comes back as `"250000.00"` | `savedQuoteCanBeOpenedAgainAtItsLocation` | Pass |
+| Leap-day start through the API | `leapDayStartEndsOn28February` | Pass |
+| Names saved without surrounding spaces | `namesAreSavedWithoutSurroundingSpaces` | Pass |
+| Missing fields refused together, as Problem Details | `missingFieldsAreRefusedTogetherAndNothingIsSaved`: 400, 5 field errors | Pass |
+| Unknown quote | `unknownQuoteIsNotFound`: 404 `QUOTE_NOT_FOUND` | Pass |
+| Status reports `today`; the configured zone decides it (23:30 UTC = next day in Madrid, OS6) | `StatusServiceTests.reportsTodayInTheConfiguredZone`, `StatusControllerTests`, `StatusIntegrationTests` | Pass |
+
+**Automated, frontend** (`ng test`: 20 tests, 0 failures):
+
+| Check | Test | Result |
+|---|---|---|
+| Form asks for business name, type (four options), insured value, start date, creator name | `quote-new.spec.ts` | Pass |
+| Submit sends the contract payload (insured value trimmed) and opens `/quotes/{id}` | `quote-new.spec.ts` | Pass |
+| A refusal is shown at the top, typed values kept, button re-enabled | `quote-new.spec.ts` | Pass |
+| Backend unreachable → "cannot be reached" message | `quote-new.spec.ts` | Pass |
+| Detail shows premium €2,970.00, insured value, term "15 Mar 2027 – 14 Mar 2028", valid until 8 Apr 2027, creator, state | `quote-detail.spec.ts` | Pass |
+| Unknown quote shows the API's message | `quote-detail.spec.ts` | Pass |
+| `POST /api/quotes`, `GET /api/quotes/{id}` | `quote.service.spec.ts` (2) | Pass |
+
+**Manual, full stack in Compose** (real date 13 Dec 2026):
+
+| Check | Result |
+|---|---|
+| `GET /api/status` | `{"status":"UP","database":"UP","today":"2026-12-13"}` |
+| `POST /api/quotes` Workshop 600,000.00, start 15 Mar 2027 | 201; premium `2970.00`; term end `2028-03-14`; last valid `2027-01-11` (13 Dec + 29) |
+| `POST /api/quotes` Office 512,345.67 (sent as a number), start 29 Feb 2028 | premium `676.30`; term end `2029-02-28` |
+| `GET /api/quotes/999999` | 404 `QUOTE_NOT_FOUND`, `problem+json` |
+| Database | Flyway `V1 create quote` applied; rows match the API answers |
+| Screens | Form and detail rendered as designed (headless Chrome screenshots) |
+| **Form submitted in a real browser** (headless Chrome driven via the DevTools protocol): Retail shop 500,000.00, start 5 Jan 2027 | Landed on `/quotes/4`: premium €1,050.00 (no loading at exactly 500,000), term 5 Jan 2027 – 4 Jan 2028, valid until 11 Jan 2027, "13 Dec 2026 by Ana López" |
+
+**Defect found in the manual run, fixed before commit:** the `Location` header was absolute and built from nginx's forwarded host, so it read `http://localhost/api/quotes/1` (port lost: a broken link). Now relative (`/api/quotes/3`), as the API contract says; the integration test now checks the exact form `/api/quotes/{id}`.
+
+**Test fixed:** the new time-zone test used a mocked `DataSource` that returned no connection, which a real one never does; the mock now behaves like an unreachable database.
+
+**Not in T1.2 (by design):** value ranges and the start-date window (T1.3), messages under each field (T1.4), review mark (T1.5, T1.6), quote list (T1.7). Until T1.3, out-of-range values are refused only by the database checks.

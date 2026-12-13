@@ -1,0 +1,83 @@
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.heading h1 {
+  margin-bottom: 0;
+}
+
+.sub {
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
+
+.state {
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  background: #e3f4ec;
+  color: #1e7a3c;
+}
+
+.state.EXPIRED {
+  background: #f1f2f4;
+  color: var(--muted);
+}
+
+.state.ISSUED {
+  background: var(--accent-soft, #e6eef8);
+  color: var(--brand);
+}
+
+.premium {
+  display: inline-flex;
+  flex-direction: column;
+  margin: 1rem 0 1.5rem;
+  padding: 1rem 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.premium .label {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.premium .amount {
+  font-size: 2rem;
+  font-weight: 600;
+  color: var(--brand);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1.5rem;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+}
+
+.hint,
+.loading {
+  color: var(--muted);
+}
+
+.form-error {
+  max-width: 28rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #f1b8b2;
+  border-radius: 6px;
+  background: #fdecea;
+  color: var(--danger);
+}
