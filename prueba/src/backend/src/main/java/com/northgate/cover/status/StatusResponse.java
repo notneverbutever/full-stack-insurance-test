@@ -1,10 +1,13 @@
 package com.northgate.cover.status;
 
-/** Answer to "is it running?". Database state is added in T0.2. */
-public record StatusResponse(String status) {
+/**
+ * Answer to "is it running?". {@code status} is UP only when every part is up,
+ * so the UI shows "connected" from that one field.
+ */
+public record StatusResponse(ComponentStatus status, ComponentStatus database) {
 
-	public static StatusResponse up() {
-		return new StatusResponse("UP");
+	static StatusResponse of(ComponentStatus database) {
+		return new StatusResponse(database, database);
 	}
 
 }

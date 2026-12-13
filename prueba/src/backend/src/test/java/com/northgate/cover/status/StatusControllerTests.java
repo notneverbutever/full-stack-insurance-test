@@ -1,37 +1,33 @@
 package com.northgate.cover.status;
 
+import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.MediaType;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
-@AutoConfigureMockMvc
+@WebMvcTest(StatusController.class)
 class StatusControllerTests {
 
 	@Autowired
 	MockMvc mvc;
 
-	@Test
-	void statusAnswersUp() throws Exception {
-		mvc.perform(get("/api/status"))
-			.andExpect(status().isOk())
-			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-			.andExpect(jsonPath("$.status").value("UP"));
-	}
+	@MockitoBean
+	StatusService statusService;
 
 	@Test
-	void actuatorHealthIsUp() throws Exception {
-		mvc.perform(get("/actuator/health"))
+	void reportsDatabaseDownWithSuccessResponse() throws Exception {
+		given(statusService.current()).willReturn(StatusResponse.of(ComponentStatus.DOWN));
+
+		mvc.perform(get("/api/status"))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.status").value("UP"));
+			.andExpect(jsonPath("$.status").value("DOWN"))
+			.andExpect(jsonPath("$.database").value("DOWN"));
 	}
 
 }

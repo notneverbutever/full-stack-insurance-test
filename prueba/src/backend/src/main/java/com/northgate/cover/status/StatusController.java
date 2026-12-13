@@ -8,9 +8,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/status")
 class StatusController {
 
+	private final StatusService statusService;
+
+	StatusController(StatusService statusService) {
+		this.statusService = statusService;
+	}
+
+	/** Always 200 while the backend runs; the body says whether the database is reachable. */
 	@GetMapping
 	StatusResponse status() {
-		return StatusResponse.up();
+		return statusService.current();
 	}
 
 }
