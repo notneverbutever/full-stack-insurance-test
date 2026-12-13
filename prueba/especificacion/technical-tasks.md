@@ -3,7 +3,7 @@
 **Sources:** `prueba/ENUNCIADO.md` (statement, read-only) and `prueba/especificacion/requirements-epics.md` (Epics, Stories, AC, Decisions D1–D29).
 
 ## Rules
-- Every task traces to a story ID (or a decision / delivery item when no story exists) and to the AC it covers.
+- Every task traces to a story ID (or a decision / delivery item when no story exists) and to the AC it covers. `SPEC` marks specification work ENUNCIADO requires before implementation; `DEL` marks the other delivery items.
 - A deliverable describes **what will exist or work when the task is done**, not how it is built.
 - Estimates use Fibonacci points (1, 2, 3, 5, 8, 13). Points are relative size, not hours. Any task above 8 is split.
 - Each Epic is groomed and approved before it is implemented. Each task is approved before the next one starts.
@@ -46,8 +46,10 @@
 | S0.5 | T0.6 | One command on a clean machine starts the database, backend and frontend, and the home page shows "connected" | 5 | AC1 | Compose, healthchecks, named volume |
 | S0.5 | T0.7 | Developers can run the app without containers, following written steps | 1 | AC1 | |
 | S1.3 | T0.8 | Any API error already comes back in the single machine-readable format | 1 | AC3 (groundwork) | ⚑G2 |
+| SPEC | T0.9 | Reviewers can open an HTML architecture page that shows the overall architecture (browser → nginx → backend → database, Compose containers), the reasoning for each choice, the technologies and versions used, and the database tables with their keys and relations | 5 | ENUNCIADO "Delivery" (scope, persistence choice); S0.2 AC3 | `prueba/especificacion/architecture.html`; feeds README "Decisions taken" |
+| SPEC | T0.10 | The same page shows the scope of frontend and backend work for Epics 1–6: a diagram of the backend services and the endpoints each one serves, and a diagram of the screens to deliver with how the agent moves between them, each traced to its stories | 3 | ENUNCIADO "Delivery" (scope, contract); D26, D28 | Endpoints match `api-contract.html` ⚑G2; Must and Could items marked |
 
-**Epic 0 total: 17 points**
+**Epic 0 total: 25 points**
 
 ---
 
@@ -157,7 +159,7 @@
 
 | Epic | Points |
 |---|---:|
-| 0 — Application foundation | 17 |
+| 0 — Application foundation | 25 |
 | 1 — Quoting | 31 |
 | 2 — Issuing policies | 16 |
 | 3 — Finding policies | 17 |
@@ -165,7 +167,7 @@
 | 5 — Cancelling policies | 14 |
 | 6 — Quote review by a second agent | 10 |
 | Delivery | 3 |
-| **Total** | **123** |
+| **Total** | **131** |
 
 **Cut order if time runs short:** Could items first (T3.3, T6.3, the "cover starts" note in T3.5), then work from the bottom up in priority order. Everything cut is listed in the README.
 
