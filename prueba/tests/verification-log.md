@@ -152,3 +152,34 @@ Run after T0.8 on a fresh data volume (`docker compose down -v`, then `docker co
 | Frontend tests | 12, 0 failures |
 
 One defect found (nginx 60 s wait, see T0.6), fixed and retested.
+
+---
+
+## Epic 1 — Quoting
+
+### Summary
+
+| Task | Automated tests added | Manual checks | Result | Defects found |
+|---|---|---|---|---|
+| T1.1 | 29 backend (unit) | Expected values recomputed independently | Pass | — |
+
+### T1.1 — Same premium for every business type and insured value (S1.1)
+
+Pure domain class `RatingCalculator` (no Spring, no database, A5), tested in `RatingCalculatorTests`.
+
+| Check | Cases | Result |
+|---|---|---|
+| AC1–AC4: the four PO examples | Office 100,000.00 → 150.00 · Retail shop 500,000.00 → 1,050.00 · Workshop 600,000.00 → 2,970.00 · Office 512,345.67 → 676.30 | Pass |
+| AC1: rate of each business type | All four types at 100,000.00 → 150.00 (minimum), 210.00, 340.00, 450.00 | Pass |
+| AC2: loading only **above** 500,000.00 | Restaurant 500,000.00 → 1,700.00 and 500,000.01 → 1,870.00; Office 500,000.01 → 660.00; maximums Restaurant 2,000,000.00 → 7,480.00, Workshop 2,000,000.00 → 9,900.00 | Pass |
+| AC3: never below 150.00 | Minimum insured value 10,000.00 (Office, Workshop); just below / at / above the point where the minimum stops applying (Office 124,999.99 / 125,000.00 / 125,004.17 → 150.01; Retail shop 71,428.57 / 71,430.00 / 71,431.00 → 150.01) | Pass |
+| AC4, D7: half away from zero | Retail shop 71,450.00 → 150.045 → 150.05; 419.753… → 419.75; 259.259… → 259.26; 6,111.111… → 6,111.11 | Pass |
+| D8: rounded once at the end | Office 512,345.67 → 676.30 (rounding the base first would give 676.29) | Pass |
+| Always two decimals; same input → same premium (`600000` and `600000.00` alike) | 2 tests | Pass |
+| Missing type or value, or a value ≤ 0, is refused | 1 test (3 assertions) | Pass |
+
+**Independent check:** all 24 expected premiums in the tests were recomputed with Python `decimal` (`ROUND_HALF_UP`), outside the Java code: 0 mismatches. The same script confirmed that rounding the base first gives 676.29, so the D8 test can tell the two methods apart.
+
+`./mvnw verify`: 42 tests, 0 failures.
+
+T1.1 has no endpoint or screen yet: T1.2 uses the calculator to price a quote created by the agent.
