@@ -1,0 +1,12 @@
+<header class="topbar">
+  <a class="brand" routerLink="/">Northgate Cover</a>
+  <nav aria-label="Main">
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
+    <a routerLink="/quotes" routerLinkActive="active">Quotes</a>
+    <a routerLink="/policies" routerLinkActive="active">Policies</a>
+  </nav>
+</header>
+
+<main class="content">
+  <router-outlet />
+</main>
