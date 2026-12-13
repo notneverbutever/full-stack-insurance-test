@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northgate Cover — API contract</title>
+<style>
+  :root {
+    --ink: #1d2433; --muted: #5b6475; --line: #d5dae3; --bg: #ffffff; --panel: #f5f7fa;
+    --accent: #1f5fa8; --accent-soft: #e6eef8; --ok: #1d7a4f; --warn: #a15c00; --bad: #b42318;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { padding: 32px 40px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0 0 4px; font-size: 26px; }
+  header p { margin: 0; color: var(--muted); }
+  nav { padding: 10px 40px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 14px; position: sticky; top: 0; }
+  nav a { color: var(--accent); text-decoration: none; margin-right: 16px; white-space: nowrap; }
+  main { max-width: 1100px; margin: 0 auto; padding: 8px 40px 60px; }
+  h2 { margin: 40px 0 8px; font-size: 20px; border-bottom: 2px solid var(--accent-soft); padding-bottom: 6px; }
+  h3 { margin: 26px 0 6px; font-size: 16px; }
+  h3 code { font-size: 14px; }
+  h2, h3 { scroll-margin-top: 56px; }
+  p.lead { color: var(--muted); margin-top: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  th { background: var(--panel); font-weight: 600; }
+  code { font-family: var(--mono); font-size: 13px; background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  pre { font-family: var(--mono); font-size: 12.5px; line-height: 1.45; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 8px 0 14px; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .method { display: inline-block; min-width: 52px; text-align: center; font-family: var(--mono); font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 4px; color: #fff; background: var(--accent); }
+  .method.get { background: var(--ok); }
+  .method.put { background: var(--warn); }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+  .tag.ok { background: #e3f4ec; color: var(--ok); }
+  .tag.warn { background: #fbefdc; color: var(--warn); }
+  .note { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
+  .pending { border-left-color: var(--warn); background: #fbefdc; }
+  footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding: 16px 40px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Northgate Cover — API contract</h1>
+  <p>Technical specification · Contract between the Angular frontend and the Spring Boot backend: endpoints, payloads and errors (ENUNCIADO "Delivery"). Resolves flags G2 (error format), G3 (review-limit setting) and G5 (policy-number format).</p>
+</header>
+
+<nav>
+  <a href="#conventions">Conventions</a>
+  <a href="#errors">Errors</a>
+  <a href="#endpoints">Endpoints</a>
+  <a href="#status">Status</a>
+  <a href="#quotes">Quotes</a>
+  <a href="#review">Review</a>
+  <a href="#issue">Issue</a>
+  <a href="#policies">Policies</a>
+  <a href="#endorsement">Endorsement</a>
+  <a href="#cancellation">Cancellation</a>
+  <a href="#review-limit">Review limit</a>
+  <a href="#policy-number">Policy number</a>
+  <a href="#traceability">Traceability</a>
+</nav>
+
+<main>
+
+<!-- ============================================================ -->
+<h2 id="conventions">1. Conventions</h2>
+<p class="lead">Rules that apply to every endpoint. Business rules and decisions (D1–D29) come from <code>requirements-epics.md</code>; architecture choices from <code>architecture.html</code>.</p>
+<table>
+  <tr><th>Topic</th><th>Rule</th></tr>
+  <tr><td>Base path</td><td>Every endpoint is under <code>/api</code>, on the same origin as the frontend (nginx proxy, A10). No CORS, no authentication (OS1).</td></tr>
+  <tr><td>Media types</td><td>Requests with a body send <code>Content-Type: application/json</code>. Successful responses are <code>application/json</code>; every error is <code>application/problem+json</code> (§2).</td></tr>
+  <tr><td>Names</td><td>JSON properties are <code>camelCase</code>. Request property names match the form control names, so a field error can be placed under its control (§2).</td></tr>
+  <tr><td>Money</td><td>Euros (OS3). <strong>Responses:</strong> a JSON string with exactly two decimals and no thousands separator, e.g. <code>"2970.00"</code>, <code>"-1476.89"</code>, so no precision is lost in JavaScript. <strong>Requests:</strong> a JSON number or string with at most two decimals, e.g. <code>600000</code> or <code>"600000.00"</code>. Rounding: half away from zero, once per amount (D7, D8).</td></tr>
+  <tr><td>Signed amounts</td><td>Movement amounts are signed: positive = charged to the customer (issue, additional premium), negative = returned (return premium, refund).</td></tr>
+  <tr><td>Dates</td><td>Calendar dates are ISO <code>yyyy-MM-dd</code> (e.g. <code>"2027-03-15"</code>), with no time zone (OS6). "Today" (<strong>T</strong>) is the backend's business date, read from <code>GET /api/status</code>; the frontend never uses the browser's date for a rule (A8).</td></tr>
+  <tr><td>Timestamps</td><td>Recorded times are ISO-8601 instants in UTC, e.g. <code>"2027-03-15T10:42:07Z"</code>. Set by the server, never sent by the client (S2.2 AC4).</td></tr>
+  <tr><td>Enums</td><td>Upper-case codes. The frontend shows the label.
+    <br>Business type: <code>OFFICE</code> Office · <code>RETAIL_SHOP</code> Retail shop · <code>RESTAURANT</code> Restaurant · <code>WORKSHOP</code> Workshop.
+    <br>Quote state: <code>OPEN</code> · <code>ISSUED</code> · <code>EXPIRED</code>. Review status: <code>NOT_REQUIRED</code> No review needed · <code>NEEDS_REVIEW</code> Needs review · <code>APPROVED</code> · <code>DECLINED</code>.
+    <br>Policy status: <code>ACTIVE</code> · <code>CANCELLED</code> · <code>EXPIRED</code>. Movement type: <code>ISSUE</code> · <code>ENDORSEMENT</code> · <code>CANCELLATION</code>.</td></tr>
+  <tr><td>Text</td><td>Names, business name and reason are trimmed (spaces at the start and end removed) before they are checked and saved (D12, D25).</td></tr>
+  <tr><td>Pagination</td><td>Query parameter <code>page</code>, zero-based, default <code>0</code>. Page size is fixed at 10 (D14) and cannot be changed by the client. A page past the end returns an empty <code>items</code> list. Response shape:
+<pre><code>{ "items": [ … ], "page": 0, "size": 10, "totalItems": 23, "totalPages": 3 }</code></pre></td></tr>
+  <tr><td>Identifiers</td><td>A quote is identified by its numeric <code>id</code>. A policy is identified by its <code>policyNumber</code> (§12), which is what agents see and search for.</td></tr>
+  <tr><td>No edits, no deletes</td><td>There is no <code>PUT</code>, <code>PATCH</code> or <code>DELETE</code> on quotes, reviews, policies, versions or movements (NFR1, S2.2 AC2). The only <code>PUT</code> is the demo date (§4).</td></tr>
+  <tr><td>Success codes</td><td><code>200 OK</code> for reads and the demo date; <code>201 Created</code> with a <code>Location</code> header for every action that records something.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="errors">2. Errors (NFR2, S1.3) <span class="tag">G2</span></h2>
+<p class="lead">One machine-readable format for every refusal: RFC 9457 Problem Details. The frontend has one error mapper that turns it into messages under fields or at the top of the form (A11).</p>
+
+<h3>2.1 Shape</h3>
+<table>
+  <tr><th>Property</th><th>Always?</th><th>Meaning</th></tr>
+  <tr><td><code>status</code></td><td>yes</td><td>HTTP status code, repeated in the body.</td></tr>
+  <tr><td><code>title</code></td><td>yes</td><td>Short summary of the kind of problem, e.g. "Invalid request", "Conflict".</td></tr>
+  <tr><td><code>detail</code></td><td>yes</td><td>Readable sentence for the agent, naming the rule and the values involved (refusal point 2). Shown at the top of the form.</td></tr>
+  <tr><td><code>code</code></td><td>yes</td><td>Stable code from §2.3. The frontend decides on <code>code</code>, never on the text.</td></tr>
+  <tr><td><code>errors</code></td><td>only with <code>VALIDATION_FAILED</code></td><td>Every field problem found, all at once (S1.3 AC2). Each item is <code>{ "field", "message" }</code>. <code>field</code> is the request property name (form control); it is <code>null</code> for a problem with the request as a whole, shown at the top of the form.</td></tr>
+</table>
+
+<div class="note">Built so far (T0.8): the shape, <code>VALIDATION_FAILED</code> with <code>errors[]</code> for Bean Validation, the generic codes (<code>MALFORMED_REQUEST</code>, <code>NOT_FOUND</code>, <code>METHOD_NOT_ALLOWED</code>, <code>UNSUPPORTED_MEDIA_TYPE</code>, <code>NOT_ACCEPTABLE</code>, <code>INTERNAL_ERROR</code>) and business refusals through <code>ApiException</code>. Wrong-type values reported under their field arrive with T1.3; each business code with the task that raises it.</div>
+
+<h3>2.2 Status codes and order of checks</h3>
+<table>
+  <tr><th>HTTP</th><th>When</th><th>Where the UI shows it</th></tr>
+  <tr><td><code>400</code></td><td><code>VALIDATION_FAILED</code>: one or more submitted values break a rule: required, format, range, length, a date window based on T or on the policy's term, "same value", self-review. A value of the wrong type (e.g. a date that is not a date) is also reported here, under its field. <code>MALFORMED_REQUEST</code>: the body is not JSON at all.</td><td>Each message under its field; <code>field: null</code> and <code>MALFORMED_REQUEST</code> at the top</td></tr>
+  <tr><td><code>404</code></td><td>The quote or policy in the path does not exist; unknown endpoint.</td><td>Top of the page</td></tr>
+  <tr><td><code>409</code></td><td>The action is not allowed on the quote or policy <em>as it stands</em>, whatever is typed: expired, already issued, needs review, policy not active, …</td><td>Top of the form</td></tr>
+  <tr><td><code>500</code></td><td>Unexpected failure. The detail never reveals internals.</td><td>Top of the form</td></tr>
+</table>
+<p>Order: <strong>404</strong> first, then <strong>409</strong> state checks (it is pointless to fix fields for an action that cannot happen), then <strong>400</strong> value checks, all fields together. Any refusal saves nothing (refusal point 1): each action runs in one database transaction.</p>
+
+<h3>2.3 Codes</h3>
+<table>
+  <tr><th>Code</th><th>HTTP</th><th>Detail (example)</th><th>Raised by</th></tr>
+  <tr><td><code>VALIDATION_FAILED</code></td><td>400</td><td>Some details are not valid. (+ <code>errors[]</code>, §2.4)</td><td>Every action</td></tr>
+  <tr><td><code>MALFORMED_REQUEST</code></td><td>400</td><td>The request could not be read.</td><td>Every action</td></tr>
+  <tr><td><code>QUOTE_NOT_FOUND</code></td><td>404</td><td>Quote 42 does not exist.</td><td>Quote detail, issue, review</td></tr>
+  <tr><td><code>POLICY_NOT_FOUND</code></td><td>404</td><td>Policy NGC-000007 does not exist.</td><td>Policy detail, endorse, cancel</td></tr>
+  <tr><td><code>NOT_FOUND</code></td><td>404</td><td>No endpoint at this path.</td><td>Any unknown path</td></tr>
+  <tr><td><code>METHOD_NOT_ALLOWED</code></td><td>405</td><td>Request method 'DELETE' is not supported.</td><td>Any endpoint</td></tr>
+  <tr><td><code>UNSUPPORTED_MEDIA_TYPE</code> / <code>NOT_ACCEPTABLE</code></td><td>415 / 406</td><td>Wrong <code>Content-Type</code> / <code>Accept</code>.</td><td>Any endpoint</td></tr>
+  <tr><td><code>QUOTE_EXPIRED</code></td><td>409</td><td>This quote expired on 9 Apr 2027 (valid for 30 days from 10 Mar 2027). Create a new quote.</td><td>Issue (S2.1 AC2, D9, D22), review (S6.1 AC1)</td></tr>
+  <tr><td><code>QUOTE_START_DATE_PASSED</code></td><td>409</td><td>The start date 15 Mar 2027 has passed. Create a new quote with a start date from today.</td><td>Issue (S2.1 AC3, D19), review (S6.1 AC1)</td></tr>
+  <tr><td><code>QUOTE_ALREADY_ISSUED</code></td><td>409</td><td>This quote has already been issued as policy NGC-000007.</td><td>Issue (S2.1 AC4), also on the second of two simultaneous requests; review</td></tr>
+  <tr><td><code>QUOTE_NEEDS_REVIEW</code></td><td>409</td><td>Insured value above 500,000.00 — must be approved by an agent other than its creator before it can be issued.</td><td>Issue (S1.6 AC2)</td></tr>
+  <tr><td><code>QUOTE_DECLINED</code></td><td>409</td><td>This quote was declined by J. Smith and cannot be issued.</td><td>Issue (S6.1 AC6) <span class="tag warn">Could</span></td></tr>
+  <tr><td><code>QUOTE_REVIEW_NOT_REQUIRED</code></td><td>409</td><td>This quote does not need review.</td><td>Review</td></tr>
+  <tr><td><code>QUOTE_ALREADY_REVIEWED</code></td><td>409</td><td>This quote was already approved by J. Smith on 11 Mar 2027.</td><td>Review (S6.1 AC7), also on simultaneous requests</td></tr>
+  <tr><td><code>POLICY_NOT_ACTIVE</code></td><td>409</td><td>Policy NGC-000007 is Expired; only an Active policy can be endorsed.</td><td>Endorse (S4.1 AC1), cancel (S5.1 AC1)</td></tr>
+  <tr><td><code>POLICY_CANCELLED</code></td><td>409</td><td>Policy NGC-000007 was cancelled on 2 Sep 2027 and cannot be endorsed or cancelled again.</td><td>Endorse (R04), cancel (S5.1 AC1, AC6), also on simultaneous requests</td></tr>
+  <tr><td><code>DEMO_CLOCK_DISABLED</code></td><td>409</td><td>The demo date can only be changed when NORTHGATE_DEMO_CLOCK is true.</td><td>Demo date (D29)</td></tr>
+  <tr><td><code>INTERNAL_ERROR</code></td><td>500</td><td>Something went wrong on our side. Please try again.</td><td>Any endpoint</td></tr>
+</table>
+
+<h3>2.4 Field messages</h3>
+<p>Messages name the rule and the values involved (refusal point 2). In messages, amounts are written <code>10,000.00</code> and dates <code>15 Mar 2027</code>. Limits that depend on T or on the term are computed for the request.</p>
+<table>
+  <tr><th>Field(s)</th><th>Message</th><th>Rule</th></tr>
+  <tr><td><code>businessName</code></td><td>Business name is required. · Business name must be at most 200 characters.</td><td>S1.2 AC5, D25</td></tr>
+  <tr><td><code>businessType</code></td><td>Business type must be one of: Office, Retail shop, Restaurant, Workshop.</td><td>S1.2 AC4</td></tr>
+  <tr><td><code>insuredValue</code>, <code>newInsuredValue</code></td><td>Insured value is required. · Insured value must be between 10,000.00 and 2,000,000.00. · Insured value must have at most two decimals.</td><td>S1.2 AC2, S4.1 AC3</td></tr>
+  <tr><td><code>newInsuredValue</code></td><td>New insured value must be different from the current insured value (100,000.00).</td><td>S4.1 AC3, D20. "Current" = value in force on the effective date <span class="tag warn">P5</span></td></tr>
+  <tr><td><code>startDate</code></td><td>Start date is required. · Start date must be between 10 Mar 2027 and 9 May 2027.</td><td>S1.2 AC3 (T to T+60)</td></tr>
+  <tr><td><code>effectiveDate</code></td><td>Effective date is required. · Effective date must be between 10 Mar 2027 and 14 Mar 2028.</td><td>S4.1 AC2, S5.1 AC2: from the later of T and the start date, to the term end</td></tr>
+  <tr><td><code>createdBy</code>, <code>agentName</code>, <code>reviewerName</code></td><td>Your name is required. · Your name must be at most 200 characters.</td><td>S1.2 AC6, D12, D16</td></tr>
+  <tr><td><code>reviewerName</code></td><td>A quote cannot be approved by the person who created it.</td><td>S6.1 AC3, D16 (names compared ignoring case and spaces at the ends)</td></tr>
+  <tr><td><code>responsibilityConfirmed</code></td><td>You must confirm that this action is correct and that you accept responsibility for it.</td><td>D12, S2.2 AC3 (must be <code>true</code>)</td></tr>
+  <tr><td><code>reason</code></td><td>Reason is required. · Reason must be at most 1,000 characters.</td><td>D13, S2.2 AC5. The 1,000 limit is technical only (keeps records readable); it is not a business rule.</td></tr>
+  <tr><td><code>decision</code></td><td>Decision must be Approve or Decline.</td><td>S6.1 AC1</td></tr>
+  <tr><td><code>today</code></td><td>Demo date must be after 10 Mar 2027.</td><td>D29 (forward only) <span class="tag warn">T1</span></td></tr>
+  <tr><td><code>page</code></td><td>Page must be 0 or more.</td><td>D14</td></tr>
+</table>
+
+<h3>2.5 Examples</h3>
+<p>Quote with an insured value of 5,000.00 and a start date of T+61 (S1.3 "Try it"; T = 10 Mar 2027):</p>
+<pre><code>HTTP/1.1 400 Bad Request
+Content-Type: application/problem+json
+
+{
+  "status": 400,
+  "title": "Invalid request",
+  "detail": "Some details are not valid.",
+  "code": "VALIDATION_FAILED",
+  "errors": [
+    { "field": "insuredValue", "message": "Insured value must be between 10,000.00 and 2,000,000.00." },
+    { "field": "startDate",    "message": "Start date must be between 10 Mar 2027 and 9 May 2027." }
+  ]
+}</code></pre>
+<p>Issuing a quote above the review limit that has not been approved:</p>
+<pre><code>HTTP/1.1 409 Conflict
+Content-Type: application/problem+json
+
+{
+  "status": 409,
+  "title": "Conflict",
+  "detail": "Insured value above 500,000.00 — must be approved by an agent other than its creator before it can be issued.",
+  "code": "QUOTE_NEEDS_REVIEW"
+}</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="endpoints">3. Endpoints</h2>
+<table>
+  <tr><th>Method and path</th><th>Does</th><th>Success</th><th>Stories</th><th>Priority</th></tr>
+  <tr><td><span class="method get">GET</span> <code>/api/status</code></td><td>Backend and database status, today's business date, review limit</td><td>200 <code>Status</code></td><td>S0.1–S0.4, OS6</td><td><span class="tag ok">Must</span></td></tr>
+  <tr><td><span class="method put">PUT</span> <code>/api/demo/today</code></td><td>Moves the business date forward (demo only)</td><td>200 <code>Status</code></td><td>D29</td><td><span class="tag ok">Must</span></td></tr>
+  <tr><td><span class="method">POST</span> <code>/api/quotes</code></td><td>Creates and prices a quote</td><td>201 <code>QuoteDetail</code></td><td>S1.1, S1.2, S1.5</td><td><span class="tag ok">Must</span></td></tr>
+  <tr><td><span class="method get">GET</span> <code>/api/quotes?filter=&amp;page=</code></td><td>Lists quotes, newest first; "Needs review" filter</td><td>200 page of <code>QuoteSummary</code></td><td>S1.4</td><td><span class="tag ok">Must</span></td></tr>
+  <tr><td><span class="method get">GET</span> <code>/api/quotes/{id}</code></td><td>Opens a quote</td><td>200 <code>QuoteDetail</code></td><td>S1.2, S1.4 AC4, S1.6</td><td><span class="tag ok">Must</span></td></tr>
+  <tr><td><span class="method">POST</span> <code>/api/quotes/{id}/review</code></td><td>Records a second agent's approval or decline</td><td>201 <code>QuoteDetail</code></td><td>S6.1</td><td><span class="tag ok">Must</span> approve · <span class="tag warn">Could</span> decline</td></tr>
+  <tr><td><span class="method">POST</span> <code>/api/quotes/{id}/issue</code></td><td>Issues a policy from the quote</td><td>201 <code>PolicyDetail</code></td><td>S2.1, S2.2</td><td><span class="tag ok">Must</span></td></tr>
+  <tr><td><span class="method get">GET</span> <code>/api/policies?q=&amp;status=&amp;page=</code></td><td>Searches and filters policies, newest issued first</td><td>200 page of <code>PolicySummary</code></td><td>S3.1</td><td><span class="tag ok">Must</span></td></tr>
+  <tr><td><span class="method get">GET</span> <code>/api/policies/{policyNumber}</code></td><td>Opens a policy with its versions and movements</td><td>200 <code>PolicyDetail</code></td><td>S3.2</td><td><span class="tag ok">Must</span></td></tr>
+  <tr><td><span class="method">POST</span> <code>/api/policies/{policyNumber}/endorsements</code></td><td>Changes the insured value</td><td>201 <code>PolicyDetail</code></td><td>S4.1, S2.2</td><td><span class="tag ok">Must</span></td></tr>
+  <tr><td><span class="method">POST</span> <code>/api/policies/{policyNumber}/cancellation</code></td><td>Cancels the policy and refunds</td><td>201 <code>PolicyDetail</code></td><td>S5.1, S2.2</td><td><span class="tag ok">Must</span></td></tr>
+</table>
+<p>Not part of the business API: <code>GET /actuator/health</code> (container healthcheck, not proxied by nginx).</p>
+
+<!-- ============================================================ -->
+<h2 id="status">4. Status and business date</h2>
+
+<h3 id="get-status"><span class="method get">GET</span> <code>/api/status</code></h3>
+<p>Always <code>200</code> while the backend runs; the body says whether the database can be reached. The home page shows "Connected" only when <code>status</code> is <code>UP</code>; any error or timeout means "Not connected" (S0.4).</p>
+<pre><code>{
+  "status": "UP",              // UP only when every part is up
+  "database": "UP",            // UP | DOWN
+  "today": "2027-03-10",       // business date T (OS6, A8)
+  "demoClockEnabled": true,    // NORTHGATE_DEMO_CLOCK (D29)
+  "reviewLimit": "500000.00"   // NORTHGATE_REVIEW_LIMIT (D2, D4)
+}</code></pre>
+<div class="note">Built so far (T0.2): <code>status</code>, <code>database</code>. <code>today</code> and <code>reviewLimit</code> arrive with the business clock and the review rule (T1.2, T1.5); <code>demoClockEnabled</code> with T1.9.</div>
+
+<h3 id="put-demo-today"><span class="method put">PUT</span> <code>/api/demo/today</code> <span class="tag warn">T1</span></h3>
+<p>Moves the business date forward so expired quotes and policies can be shown in the browser (D29). Allowed only when <code>NORTHGATE_DEMO_CLOCK=true</code> (default <code>false</code>; <code>true</code> in Compose). Every agent and rule then uses the new date (OS6).</p>
+<pre><code>Request:  { "today": "2027-04-09" }
+Response: 200, Status (as above, with the new "today")</code></pre>
+<p>Errors: <code>409 DEMO_CLOCK_DISABLED</code>; <code>400 VALIDATION_FAILED</code> on <code>today</code> when it is not later than the current business date (forward only, so recorded dates never lie in the future).</p>
+<div class="note pending">Proposed (T1): the demo date is held in the backend's memory. Restarting the backend returns to the real date, which can be earlier than dates already recorded at the demo date. Acceptable for a demo; to be confirmed.</div>
+
+<!-- ============================================================ -->
+<h2 id="quotes">5. Quotes</h2>
+
+<h3 id="post-quotes"><span class="method">POST</span> <code>/api/quotes</code></h3>
+<p>Validates and prices a quote, decides whether it needs review and saves that decision with the limit used (S1.5 AC3, D21).</p>
+<pre><code>{
+  "businessName": "Taller Ruiz",
+  "businessType": "WORKSHOP",
+  "insuredValue": "600000.00",
+  "startDate": "2027-03-15",
+  "createdBy": "Ana López"
+}</code></pre>
+<p>Response <code>201 Created</code>, <code>Location: /api/quotes/42</code>, body <code>QuoteDetail</code>. Errors: <code>400 VALIDATION_FAILED</code> on any of the five fields (§2.4).</p>
+
+<h3 id="quote-detail">QuoteDetail · <span class="method get">GET</span> <code>/api/quotes/{id}</code></h3>
+<pre><code>{
+  "id": 42,
+  "businessName": "Taller Ruiz",
+  "businessType": "WORKSHOP",
+  "insuredValue": "600000.00",
+  "startDate": "2027-03-15",
+  "termEnd": "2028-03-14",          // day before the same date a year later; 29 Feb → 28 Feb (D27)
+  "annualPremium": "2970.00",       // 600,000 ÷ 1,000 × 4.50 = 2,700.00 + 10% (S1.1)
+  "createdBy": "Ana López",
+  "createdOn": "2027-03-10",        // business date C
+  "createdAt": "2027-03-10T09:12:44Z",
+  "lastValidDate": "2027-04-08",    // C+29 (D9)
+  "state": "OPEN",                  // OPEN | ISSUED | EXPIRED (S1.4 AC1)
+  "policyNumber": null,             // set once ISSUED
+  "review": {
+    "status": "NEEDS_REVIEW",       // NOT_REQUIRED | NEEDS_REVIEW | APPROVED | DECLINED
+    "limit": "500000.00",           // limit in force when the quote was created (D21)
+    "reason": "Insured value above 500,000.00 — must be approved by an agent other than its creator",
+    "decision": null                // after review: { "decidedBy", "reason", "recordedAt" }
+  },
+  "actions": { "canIssue": false, "canReview": true }
+}</code></pre>
+<table>
+  <tr><th>Property</th><th>Rule</th></tr>
+  <tr><td><code>state</code></td><td><code>ISSUED</code> if a policy was created from it (never changes); otherwise <code>EXPIRED</code> if T &gt; <code>lastValidDate</code>; otherwise <code>OPEN</code> (S1.4 AC1, D9).</td></tr>
+  <tr><td><code>review.reason</code></td><td>Present when the quote needed review (any status but <code>NOT_REQUIRED</code>), built from the saved <code>limit</code> so it stays correct after the limit changes (S1.6 AC1) <span class="tag warn">T3</span>. <code>null</code> otherwise.</td></tr>
+  <tr><td><code>actions.canIssue</code></td><td><code>true</code> when <code>OPEN</code>, start date ≥ T, and review status is <code>NOT_REQUIRED</code> or <code>APPROVED</code> (S2.1 AC1). The UI shows the Issue action only when true; the server checks again on issue.</td></tr>
+  <tr><td><code>actions.canReview</code></td><td><code>true</code> when <code>OPEN</code>, start date ≥ T, and review status is <code>NEEDS_REVIEW</code> (S6.1 AC1). Self-review is checked when the name is submitted.</td></tr>
+</table>
+<p>Errors: <code>404 QUOTE_NOT_FOUND</code>.</p>
+
+<h3 id="get-quotes"><span class="method get">GET</span> <code>/api/quotes?filter=&amp;page=</code></h3>
+<p><code>filter</code>: <code>all</code> (default) or <code>needs-review</code>: needs review, not reviewed yet, still valid, and start date ≥ T (S1.4 AC2). Ordered newest created first (<code>createdAt</code> descending), 10 per page (S1.4 AC3).</p>
+<pre><code>{
+  "items": [
+    {
+      "id": 42,
+      "businessName": "Taller Ruiz",
+      "businessType": "WORKSHOP",
+      "createdOn": "2027-03-10",
+      "lastValidDate": "2027-04-08",
+      "annualPremium": "2970.00",
+      "reviewStatus": "NEEDS_REVIEW",
+      "state": "OPEN"
+    }
+  ],
+  "page": 0, "size": 10, "totalItems": 1, "totalPages": 1
+}</code></pre>
+<p>Errors: <code>400 VALIDATION_FAILED</code> on <code>filter</code> (unknown value) or <code>page</code>.</p>
+
+<!-- ============================================================ -->
+<h2 id="review">6. Review a quote (S6.1)</h2>
+
+<h3><span class="method">POST</span> <code>/api/quotes/{id}/review</code></h3>
+<pre><code>{
+  "decision": "APPROVE",            // APPROVE | DECLINE (decline: Could, D26)
+  "reviewerName": "Jordi Puig",
+  "responsibilityConfirmed": true,
+  "reason": "Premises inspected last year; risk acceptable."
+}</code></pre>
+<p>Response <code>201 Created</code>, <code>Location: /api/quotes/42</code>, body <code>QuoteDetail</code> with <code>review.status</code> <code>APPROVED</code> or <code>DECLINED</code> and <code>review.decision</code> filled in (S6.1 AC4). The recorded time is set by the server.</p>
+<table>
+  <tr><th>Check (in order)</th><th>Refusal</th></tr>
+  <tr><td>Quote exists</td><td><code>404 QUOTE_NOT_FOUND</code></td></tr>
+  <tr><td>Quote needs review</td><td><code>409 QUOTE_REVIEW_NOT_REQUIRED</code></td></tr>
+  <tr><td>Not reviewed yet (also enforced in the database for simultaneous requests)</td><td><code>409 QUOTE_ALREADY_REVIEWED</code> (S6.1 AC7)</td></tr>
+  <tr><td>Still valid</td><td><code>409 QUOTE_EXPIRED</code> (S6.1 AC1)</td></tr>
+  <tr><td>Start date ≥ T</td><td><code>409 QUOTE_START_DATE_PASSED</code>, detail tells the agent to create a new quote (D19)</td></tr>
+  <tr><td>Fields valid; reviewer ≠ creator</td><td><code>400 VALIDATION_FAILED</code> on <code>decision</code>, <code>reviewerName</code> (incl. self-review, D16), <code>responsibilityConfirmed</code>, <code>reason</code></td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="issue">7. Issue a policy (S2.1, S2.2)</h2>
+
+<h3><span class="method">POST</span> <code>/api/quotes/{id}/issue</code></h3>
+<pre><code>{
+  "agentName": "Ana López",
+  "responsibilityConfirmed": true,
+  "reason": "Customer accepted the quote by phone."
+}</code></pre>
+<p>Response <code>201 Created</code>, <code>Location: /api/policies/NGC-000007</code>, body <code>PolicyDetail</code> (§8): version 1 effective on the start date with the quote's insured value and annual premium, and one <code>ISSUE</code> movement for the full annual premium (S2.1 AC1, AC5; D10).</p>
+<table>
+  <tr><th>Check (in order)</th><th>Refusal</th></tr>
+  <tr><td>Quote exists</td><td><code>404 QUOTE_NOT_FOUND</code></td></tr>
+  <tr><td>Not issued yet (unique <code>quote_id</code> in <code>policy</code> also stops two simultaneous requests)</td><td><code>409 QUOTE_ALREADY_ISSUED</code> (S2.1 AC4)</td></tr>
+  <tr><td>T ≤ <code>lastValidDate</code></td><td><code>409 QUOTE_EXPIRED</code> (S2.1 AC2; approval does not extend validity, D22)</td></tr>
+  <tr><td>Start date ≥ T</td><td><code>409 QUOTE_START_DATE_PASSED</code> (S2.1 AC3, D19)</td></tr>
+  <tr><td>Review status <code>NOT_REQUIRED</code> or <code>APPROVED</code></td><td><code>409 QUOTE_NEEDS_REVIEW</code> (S1.6 AC2) · <code>409 QUOTE_DECLINED</code> (S6.1 AC6)</td></tr>
+  <tr><td>Fields valid</td><td><code>400 VALIDATION_FAILED</code> on <code>agentName</code>, <code>responsibilityConfirmed</code>, <code>reason</code> (S2.2 AC3, AC5)</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="policies">8. Policies (S3.1, S3.2)</h2>
+
+<h3 id="get-policies"><span class="method get">GET</span> <code>/api/policies?q=&amp;status=&amp;page=</code></h3>
+<p><code>q</code>: matches a policy whose number equals the text, <strong>or</strong> whose business name contains it, ignoring upper/lower case in both (D24); spaces at the ends are ignored. <code>status</code>: <code>ACTIVE</code>, <code>CANCELLED</code> or <code>EXPIRED</code>, combinable with <code>q</code> (S3.1 AC2). With neither, all policies are listed (S3.1 AC4). Ordered newest issued first (<code>issuedAt</code> descending), 10 per page. No match returns an empty <code>items</code> list; the UI shows "No policies found" (S3.1 AC5, <span class="tag warn">Could</span>).</p>
+<pre><code>{
+  "items": [
+    {
+      "policyNumber": "NGC-000007",
+      "businessName": "Taller Ruiz",
+      "businessType": "WORKSHOP",
+      "startDate": "2027-03-15",
+      "termEnd": "2028-03-14",
+      "issuedAt": "2027-03-11T08:30:00Z",
+      "status": "ACTIVE",
+      "premiumInForce": "2970.00"
+    }
+  ],
+  "page": 0, "size": 10, "totalItems": 1, "totalPages": 1
+}</code></pre>
+<p>Errors: <code>400 VALIDATION_FAILED</code> on <code>status</code> (unknown value) or <code>page</code>.</p>
+
+<h3 id="policy-detail">PolicyDetail · <span class="method get">GET</span> <code>/api/policies/{policyNumber}</code></h3>
+<p>The policy number in the path is matched ignoring upper/lower case. Example: the policy above, cancelled with effective date 15 Sep 2027 (the example in "Resulting formulas"), seen on T = 2 Sep 2027.</p>
+<pre><code>{
+  "policyNumber": "NGC-000007",
+  "quoteId": 42,
+  "businessName": "Taller Ruiz",
+  "businessType": "WORKSHOP",
+  "startDate": "2027-03-15",
+  "termEnd": "2028-03-14",
+  "daysInTerm": 366,                 // includes 29 Feb 2028 (D5)
+  "issuedAt": "2027-03-11T08:30:00Z",
+  "status": "CANCELLED",             // ACTIVE | CANCELLED | EXPIRED (D15)
+  "coverStartsOn": null,             // set while ACTIVE and T &lt; startDate (D15, Could)
+  "coverEndsOn": "2027-09-14",       // set while CANCELLED and T &lt; cancellation effective date (S5.1 AC5)
+  "insuredValueInForce": "600000.00",
+  "premiumInForce": "2970.00",       // version in force on T (D10)
+  "versions": [                      // timeline order: effective date, then version number (D10)
+    { "versionNumber": 1, "effectiveDate": "2027-03-15", "insuredValue": "600000.00",
+      "annualPremium": "2970.00", "movementType": "ISSUE" },
+    { "versionNumber": 2, "effectiveDate": "2027-09-15", "insuredValue": "600000.00",
+      "annualPremium": "0.00", "movementType": "CANCELLATION" }
+  ],
+  "movements": [                     // in the order recorded (version number)
+    { "versionNumber": 1, "type": "ISSUE", "effectiveDate": "2027-03-15",
+      "recordedAt": "2027-03-11T08:30:00Z", "amount": "2970.00",
+      "agentName": "Ana López", "reason": "Customer accepted the quote by phone.",
+      "lines": [] },
+    { "versionNumber": 2, "type": "CANCELLATION", "effectiveDate": "2027-09-15",
+      "recordedAt": "2027-09-02T14:05:31Z", "amount": "-1476.89",
+      "agentName": "Ana López", "reason": "Business closing.",
+      "lines": [
+        { "periodFrom": "2027-09-15", "periodTo": "2028-03-14", "annualPremium": "2970.00",
+          "days": 182, "amount": "-1476.89" }   // 2,970.00 × 182 ÷ 366
+      ] }
+  ],
+  "actions": { "canEndorse": false, "canCancel": false }
+}</code></pre>
+<table>
+  <tr><th>Property</th><th>Rule</th></tr>
+  <tr><td><code>status</code></td><td><code>CANCELLED</code> if a cancellation movement exists, from the moment it is recorded; otherwise <code>EXPIRED</code> if T &gt; <code>termEnd</code>; otherwise <code>ACTIVE</code> (D15). Same rule as the search filter.</td></tr>
+  <tr><td><code>coverStartsOn</code> / <code>coverEndsOn</code></td><td>Let the UI show "Active, cover starts [date]" and "Cancelled, cover ends [date]" (D15, S5.1 AC5). When <code>coverEndsOn</code> is before <code>startDate</code> (cancelled effective on the start date) the UI shows "Cancelled, no cover" <span class="tag warn">P6</span>.</td></tr>
+  <tr><td><code>premiumInForce</code>, <code>insuredValueInForce</code></td><td>From the last version in the timeline whose effective date is ≤ T; version 1 before the start date (D10).</td></tr>
+  <tr><td><code>movements[].lines</code></td><td>Calculation breakdown by timeline period: one line per period covered (D11, D18). Empty for an issue. Each line amount is rounded for display; the movement amount is rounded once from the exact total (D8), so lines may differ from it by a cent.</td></tr>
+  <tr><td><code>actions</code></td><td><code>canEndorse</code> and <code>canCancel</code> are <code>true</code> only when <code>status</code> is <code>ACTIVE</code> (S4.1 AC1, S5.1 AC1).</td></tr>
+</table>
+<p>Errors: <code>404 POLICY_NOT_FOUND</code>.</p>
+
+<!-- ============================================================ -->
+<h2 id="endorsement">9. Endorse the insured value (S4.1)</h2>
+
+<h3><span class="method">POST</span> <code>/api/policies/{policyNumber}/endorsements</code></h3>
+<pre><code>{
+  "effectiveDate": "2027-06-01",
+  "newInsuredValue": "750000.00",
+  "agentName": "Ana López",
+  "responsibilityConfirmed": true,
+  "reason": "New machinery added to the workshop."
+}</code></pre>
+<p>Response <code>201 Created</code>, <code>Location: /api/policies/NGC-000007</code>, body <code>PolicyDetail</code> with the new version and an <code>ENDORSEMENT</code> movement: (new annual premium − annual premium in force on the effective date) × days covered ÷ days in term, where days covered run from the effective date to the day before the next scheduled change, or to the term end (S4.1 AC5, AC6; D5–D8, D11). A 0.00 movement is recorded when the cover really changed (D20). No review is applied (D17).</p>
+<table>
+  <tr><th>Check (in order)</th><th>Refusal</th></tr>
+  <tr><td>Policy exists</td><td><code>404 POLICY_NOT_FOUND</code></td></tr>
+  <tr><td>Not cancelled</td><td><code>409 POLICY_CANCELLED</code> (R04)</td></tr>
+  <tr><td>Active (not expired)</td><td><code>409 POLICY_NOT_ACTIVE</code> (S4.1 AC1)</td></tr>
+  <tr><td>Fields valid</td><td><code>400 VALIDATION_FAILED</code> on <code>effectiveDate</code> (≥ T, ≥ start date, ≤ term end), <code>newInsuredValue</code> (range; different from the value in force on the effective date), <code>agentName</code>, <code>responsibilityConfirmed</code>, <code>reason</code></td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="cancellation">10. Cancel a policy (S5.1)</h2>
+
+<h3><span class="method">POST</span> <code>/api/policies/{policyNumber}/cancellation</code></h3>
+<p>Singular resource: a policy has at most one cancellation.</p>
+<pre><code>{
+  "effectiveDate": "2027-09-15",
+  "agentName": "Ana López",
+  "responsibilityConfirmed": true,
+  "reason": "Business closing."
+}</code></pre>
+<p>Response <code>201 Created</code>, <code>Location: /api/policies/NGC-000007</code>, body <code>PolicyDetail</code> (example in §8.2): a new version with annual premium 0.00 from the effective date and one <code>CANCELLATION</code> movement whose negative amount refunds what was charged from the effective date to the term end, period by period, including endorsements scheduled after it (S5.1 AC3, D18). The status is <code>CANCELLED</code> from the moment it is recorded (S5.1 AC5).</p>
+<table>
+  <tr><th>Check (in order)</th><th>Refusal</th></tr>
+  <tr><td>Policy exists</td><td><code>404 POLICY_NOT_FOUND</code></td></tr>
+  <tr><td>Not cancelled yet (also enforced in the database for simultaneous requests)</td><td><code>409 POLICY_CANCELLED</code> (S5.1 AC1, AC6)</td></tr>
+  <tr><td>Active (not expired)</td><td><code>409 POLICY_NOT_ACTIVE</code> (S5.1 AC1)</td></tr>
+  <tr><td>Fields valid</td><td><code>400 VALIDATION_FAILED</code> on <code>effectiveDate</code> (≥ T, ≥ start date, ≤ term end), <code>agentName</code>, <code>responsibilityConfirmed</code>, <code>reason</code></td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="review-limit">11. Changing the review limit (R07, D4) <span class="tag">G3</span></h2>
+<p class="lead">The rule: a quote whose insured value is <strong>above</strong> the review limit needs review by an agent other than its creator. The limit is one setting; the rule itself does not change. The 10% loading threshold stays at 500,000.00 (statement), independently of this setting.</p>
+<table>
+  <tr><th>Setting</th><th>Default</th><th>Allowed values</th></tr>
+  <tr><td><code>NORTHGATE_REVIEW_LIMIT</code> (backend environment variable; property <code>northgate.review-limit</code>)</td><td><code>500000.00</code> (D2)</td><td>An amount from 10,000.00 to 2,000,000.00 with at most two decimals. Any other value stops the backend at start-up with a message naming the setting, so a wrong limit is never used.</td></tr>
+</table>
+<div class="note">Built with T1.5: the setting, its start-up check and its entry in <code>compose.yaml</code>.</div>
+<p><strong>Steps to change it:</strong></p>
+<ol>
+  <li>The business decides the new limit, e.g. 750,000.00.</li>
+  <li>The team sets it in <code>prueba/.env</code> next to <code>compose.yaml</code>: <code>NORTHGATE_REVIEW_LIMIT=750000.00</code> (dev loop: export the variable before <code>./mvnw spring-boot:run</code>).</li>
+  <li>Restart the backend: <code>docker compose up -d backend</code>.</li>
+  <li>Check: <code>GET /api/status</code> shows <code>"reviewLimit": "750000.00"</code>.</li>
+  <li>Quotes created from then on use the new limit. Existing quotes keep their saved review decision and reason (D21, S1.5 AC3).</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="policy-number">12. Policy number format (D24) <span class="tag">G5</span></h2>
+<p><code>NGC-</code> followed by a number of at least six digits, zero-padded, from a database sequence: <code>NGC-000001</code>, <code>NGC-000002</code>, … After <code>NGC-999999</code> the number simply grows (<code>NGC-1000000</code>). Assigned by the system at issue; unique, never changed, never reused (a failed issue may skip a number, which is allowed). Search matches it exactly, ignoring upper/lower case (<code>ngc-000007</code> finds <code>NGC-000007</code>).</p>
+
+<!-- ============================================================ -->
+<h2 id="traceability">13. Traceability of this page</h2>
+<table>
+  <tr><th>Item</th><th>Covered by</th></tr>
+  <tr><td>ENUNCIADO Delivery: "the contract between the frontend and the backend (endpoints, payloads, errors)"</td><td>§1–§10</td></tr>
+  <tr><td>NFR2 / S1.3 AC3: one machine-readable error format · flag G2</td><td>§2</td></tr>
+  <tr><td>R07 / D4 / S1.5 AC4: name of the review-limit setting and how to change it · flag G3</td><td>§11</td></tr>
+  <tr><td>D24: policy-number format · flag G5</td><td>§12</td></tr>
+  <tr><td>NFR1 / S2.2: who, when, why on every movement; nothing edited or deleted</td><td>§1 (no edits), §7, §9, §10 (<code>agentName</code>, <code>reason</code>, <code>recordedAt</code>)</td></tr>
+  <tr><td>OS6, D29: one "today"; expiry demonstrable</td><td>§1 (dates), §4</td></tr>
+  <tr><td>Open points kept visible</td><td>P5 (§2.4), P6 (§8), T1 (§4), T3 (§5)</td></tr>
+</table>
+
+</main>
+
+<footer>
+  Northgate Cover technical exercise · API contract · Endpoints match <code>architecture.html</code> §8.1. Pending business confirmation of decisions D1–D29 changes messages or rules, not the shape of this contract.
+</footer>
+
+</body>
+</html>

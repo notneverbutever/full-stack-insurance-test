@@ -48,8 +48,9 @@
 | S1.3 | T0.8 | Any API error already comes back in the single machine-readable format | 1 | AC3 (groundwork) | ⚑G2 |
 | SPEC | T0.9 | Reviewers can open an HTML architecture page that shows the overall architecture (browser → nginx → backend → database, Compose containers), the reasoning for each choice, the technologies and versions used, and the database tables with their keys and relations | 5 | ENUNCIADO "Delivery" (scope, persistence choice); S0.2 AC3 | `prueba/especificacion/architecture.html`; feeds README "Decisions taken" |
 | SPEC | T0.10 | The same page shows the scope of frontend and backend work for Epics 1–6: a diagram of the backend services and the endpoints each one serves, and a diagram of the screens to deliver with how the agent moves between them, each traced to its stories | 3 | ENUNCIADO "Delivery" (scope, contract); D26, D28 | Endpoints match `api-contract.html` ⚑G2; Must and Could items marked |
+| SPEC | T0.11 | Reviewers can open an HTML API contract page with every endpoint, its payloads and errors: the single error format with its codes and field messages, the review-limit setting and the steps to change it, and the policy-number format | 3 | ENUNCIADO "Delivery" (contract); S1.3 AC3; S1.5 AC4; D4, D24 | `prueba/especificacion/api-contract.html`; resolves ⚑G2 ⚑G3 ⚑G5 |
 
-**Epic 0 total: 25 points**
+**Epic 0 total: 28 points**
 
 ---
 
