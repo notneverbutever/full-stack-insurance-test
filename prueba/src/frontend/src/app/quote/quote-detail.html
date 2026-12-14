@@ -2,8 +2,13 @@
   <header class="heading">
     <h1>{{ q.businessName }}</h1>
     <span class="state" [class]="q.state">{{ stateLabels[q.state] }}</span>
+    <span class="review-mark" [class]="q.review.status">{{ reviewLabels[q.review.status] }}</span>
   </header>
   <p class="sub">Quote {{ q.id }} · {{ typeLabel(q.businessType) }}</p>
+
+  @if (q.review.reason; as reason) {
+    <p class="review-reason" role="note"><strong>{{ reviewLabels[q.review.status] }}:</strong> {{ reason }}</p>
+  }
 
   <section class="premium" aria-label="Annual premium">
     <span class="label">Annual premium</span>

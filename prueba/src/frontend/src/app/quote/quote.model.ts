@@ -15,6 +15,26 @@ export function businessTypeLabel(type: BusinessType): string {
 
 export type QuoteState = 'OPEN' | 'ISSUED' | 'EXPIRED';
 
+export type ReviewStatus = 'NOT_REQUIRED' | 'NEEDS_REVIEW' | 'APPROVED' | 'DECLINED';
+
+/** Labels agents see (S1.4 AC1). */
+export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
+  NOT_REQUIRED: 'No review needed',
+  NEEDS_REVIEW: 'Needs review',
+  APPROVED: 'Approved',
+  DECLINED: 'Declined',
+};
+
+export interface QuoteReview {
+  status: ReviewStatus;
+  /** Limit in force when the quote was created (D21). */
+  limit: string;
+  /** Present when the quote needed review (S1.6 AC1). */
+  reason: string | null;
+  /** Filled in by Epic 6. */
+  decision: unknown;
+}
+
 export interface CreateQuoteRequest {
   businessName: string;
   businessType: BusinessType | null;
@@ -37,4 +57,5 @@ export interface Quote {
   lastValidDate: string;
   state: QuoteState;
   policyNumber: string | null;
+  review: QuoteReview;
 }

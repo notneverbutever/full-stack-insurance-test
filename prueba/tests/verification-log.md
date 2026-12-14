@@ -166,6 +166,7 @@ One defect found (nginx 60 s wait, see T0.6), fixed and retested.
 | T1.3 | 30 backend (integration + handler), 1 moved | Whole boundary table against the running stack on the real date | Pass | 1 found by tests, fixed before commit |
 | T1.4 | 7 frontend (5 mapper, 2 form) | S1.3 "Try it" in a real browser, correct and resubmit | Pass | — (one false alarm explained) |
 | T1.5 | 23 backend (unit, context, integration) | Contract §11 steps followed on the real stack; wrong value; migration on existing rows | Pass | 1 gap found (`.env` not git-ignored), fixed |
+| T1.6 | 3 frontend | S1.6 "Try it" through the form in a real browser | Pass | — |
 
 ### T1.1 — Same premium for every business type and insured value (S1.1)
 
@@ -333,3 +334,22 @@ One shared error mapper (`shared/problem.ts`, A11) and one form helper (`shared/
 **Gap found and fixed:** the steps tell the team to create `prueba/.env`, but git did not ignore it, so a local value could be committed by mistake. Added `prueba/.gitignore` with `.env`.
 
 **Not in T1.5 (by design):** the "Needs review" mark and reason on screen (T1.6); blocking the issue (T2.2); approval (Epic 6).
+
+### T1.6 — Agent sees the "Needs review" mark and its reason with the limit amount (S1.6 AC1)
+
+**Automated, frontend** (`ng test`: 30 tests, 0 failures):
+
+| Check | Test | Result |
+|---|---|---|
+| A quote that needs review shows the mark "Needs review" and the reason "Insured value above 500,000.00 — must be approved by an agent other than its creator" | `quote-detail.spec.ts` | Pass |
+| At exactly 500,000.00: mark "No review needed", no reason box | `quote-detail.spec.ts` | Pass |
+| The saved reason is shown as the API gives it, so a quote decided under another limit (750,000.00) keeps its own amount (D21, T3) | `quote-detail.spec.ts` | Pass |
+
+**Manual, real browser** (S1.6 "Try it", quotes created through the New quote form on the running stack):
+
+| Quote | Result |
+|---|---|
+| Workshop 600,000.00 | Opened `/quotes/13`: marks "Open" and "Needs review"; reason box "Needs review: Insured value above 500,000.00 — must be approved by an agent other than its creator" (screenshot checked) |
+| Retail shop 500,000.00 | Opened `/quotes/14`: mark "No review needed", no reason box |
+
+**Not in T1.6 (by design):** S1.6 AC2 (a quote that needs review cannot be issued) is verified with issuing in T2.2.

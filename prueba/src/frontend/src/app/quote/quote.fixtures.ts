@@ -15,4 +15,21 @@ export const WORKSHOP_QUOTE: Quote = {
   lastValidDate: '2027-04-08',
   state: 'OPEN',
   policyNumber: null,
+  review: {
+    status: 'NEEDS_REVIEW',
+    limit: '500000.00',
+    reason: 'Insured value above 500,000.00 — must be approved by an agent other than its creator',
+    decision: null,
+  },
+};
+
+/** At exactly 500,000.00: no review (S1.5 AC2). */
+export const RETAIL_QUOTE: Quote = {
+  ...WORKSHOP_QUOTE,
+  id: 43,
+  businessName: 'Panadería Mar',
+  businessType: 'RETAIL_SHOP',
+  insuredValue: '500000.00',
+  annualPremium: '1050.00',
+  review: { status: 'NOT_REQUIRED', limit: '500000.00', reason: null, decision: null },
 };

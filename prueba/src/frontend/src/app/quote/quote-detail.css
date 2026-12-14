@@ -81,3 +81,36 @@ dd {
   background: #fdecea;
   color: var(--danger);
 }
+
+.review-mark {
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  background: #f1f2f4;
+  color: var(--muted);
+}
+
+.review-mark.NEEDS_REVIEW {
+  background: #fbefdc;
+  color: var(--warn);
+}
+
+.review-mark.APPROVED {
+  background: #e3f4ec;
+  color: #1e7a3c;
+}
+
+.review-mark.DECLINED {
+  background: #fdecea;
+  color: var(--danger);
+}
+
+.review-reason {
+  max-width: 40rem;
+  margin: 0.75rem 0 0;
+  padding: 0.65rem 1rem;
+  border-left: 4px solid var(--warn);
+  border-radius: 4px;
+  background: #fbefdc;
+}
