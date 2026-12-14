@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 import com.northgate.cover.rating.BusinessType;
+import com.northgate.cover.review.ReviewRule;
+import com.northgate.cover.review.ReviewStatus;
 import com.northgate.cover.shared.time.Term;
 
 import jakarta.persistence.Column;
@@ -59,11 +61,19 @@ public class Quote {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
+	/** Decided at creation and never recalculated (D21). */
+	@Column(name = "needs_review", nullable = false, updatable = false)
+	private boolean needsReview;
+
+	/** The limit in force when the quote was created, so the reason text stays correct (T3). */
+	@Column(name = "review_limit", nullable = false, precision = 12, scale = 2, updatable = false)
+	private BigDecimal reviewLimit;
+
 	protected Quote() {
 	}
 
 	static Quote create(String businessName, BusinessType businessType, BigDecimal insuredValue, LocalDate startDate,
-			BigDecimal annualPremium, String createdBy, LocalDate today, Instant now) {
+			BigDecimal annualPremium, ReviewRule reviewRule, String createdBy, LocalDate today, Instant now) {
 		Quote quote = new Quote();
 		quote.businessName = businessName;
 		quote.businessType = businessType;
@@ -75,6 +85,8 @@ public class Quote {
 		quote.createdOn = today;
 		quote.lastValidDate = today.plusDays(VALID_DAYS_AFTER_CREATION);
 		quote.createdAt = now;
+		quote.needsReview = reviewRule.needsReview(insuredValue);
+		quote.reviewLimit = reviewRule.limit();
 		return quote;
 	}
 
@@ -125,6 +137,19 @@ public class Quote {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public boolean isNeedsReview() {
+		return needsReview;
+	}
+
+	public BigDecimal getReviewLimit() {
+		return reviewLimit;
+	}
+
+	/** Review approval and decline arrive with Epic 6. */
+	ReviewStatus reviewStatus() {
+		return needsReview ? ReviewStatus.NEEDS_REVIEW : ReviewStatus.NOT_REQUIRED;
 	}
 
 }

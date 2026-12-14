@@ -4,12 +4,13 @@ import java.time.LocalDate;
 
 /**
  * Answer to "is it running?". {@code status} is UP only when every part is up, so the UI shows
- * "connected" from that one field. {@code today} is the business date every rule uses (OS6).
+ * "connected" from that one field. {@code today} is the business date every rule uses (OS6);
+ * {@code reviewLimit} lets the team check the setting after a change (D4).
  */
-public record StatusResponse(ComponentStatus status, ComponentStatus database, LocalDate today) {
+public record StatusResponse(ComponentStatus status, ComponentStatus database, LocalDate today, String reviewLimit) {
 
-	static StatusResponse of(ComponentStatus database, LocalDate today) {
-		return new StatusResponse(database, database, today);
+	static StatusResponse of(ComponentStatus database, LocalDate today, String reviewLimit) {
+		return new StatusResponse(database, database, today, reviewLimit);
 	}
 
 }

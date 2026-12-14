@@ -214,7 +214,7 @@ Content-Type: application/problem+json
   "demoClockEnabled": true,    // NORTHGATE_DEMO_CLOCK (D29)
   "reviewLimit": "500000.00"   // NORTHGATE_REVIEW_LIMIT (D2, D4)
 }</code></pre>
-<div class="note">Built so far (T0.2): <code>status</code>, <code>database</code>. <code>today</code> and <code>reviewLimit</code> arrive with the business clock and the review rule (T1.2, T1.5); <code>demoClockEnabled</code> with T1.9.</div>
+<div class="note">Built so far: <code>status</code>, <code>database</code> (T0.2), <code>today</code> (T1.2), <code>reviewLimit</code> (T1.5). <code>demoClockEnabled</code> arrives with T1.9.</div>
 
 <h3 id="put-demo-today"><span class="method put">PUT</span> <code>/api/demo/today</code> <span class="tag warn">T1</span></h3>
 <p>Moves the business date forward so expired quotes and policies can be shown in the browser (D29). Allowed only when <code>NORTHGATE_DEMO_CLOCK=true</code> (default <code>false</code>; <code>true</code> in Compose). Every agent and rule then uses the new date (OS6).</p>
@@ -445,7 +445,7 @@ Response: 200, Status (as above, with the new "today")</code></pre>
   <tr><th>Setting</th><th>Default</th><th>Allowed values</th></tr>
   <tr><td><code>NORTHGATE_REVIEW_LIMIT</code> (backend environment variable; property <code>northgate.review-limit</code>)</td><td><code>500000.00</code> (D2)</td><td>An amount from 10,000.00 to 2,000,000.00 with at most two decimals. Any other value stops the backend at start-up with a message naming the setting, so a wrong limit is never used.</td></tr>
 </table>
-<div class="note">Built with T1.5: the setting, its start-up check and its entry in <code>compose.yaml</code>.</div>
+<div class="note">Built in T1.5: the setting, its start-up check, its entry in <code>compose.yaml</code>, and <code>prueba/.env</code> ignored by git so a local value is never committed.</div>
 <p><strong>Steps to change it:</strong></p>
 <ol>
   <li>The business decides the new limit, e.g. 750,000.00.</li>

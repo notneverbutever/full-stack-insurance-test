@@ -25,6 +25,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-northgate}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-northgate}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-northgate}
+      # Review limit (D4): change it in prueba/.env, then docker compose up -d backend (api-contract.html §11)
+      NORTHGATE_REVIEW_LIMIT: ${NORTHGATE_REVIEW_LIMIT:-500000.00}
+      NORTHGATE_TIME_ZONE: ${NORTHGATE_TIME_ZONE:-UTC}
     depends_on:
       db:
         condition: service_healthy

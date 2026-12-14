@@ -165,6 +165,7 @@ One defect found (nginx 60 s wait, see T0.6), fixed and retested.
 | T1.2 | 17 backend (unit + integration), 8 frontend | API through nginx; database rows; form submitted in a real browser | Pass | 1 found in the manual run, fixed before commit; 1 test mock fixed |
 | T1.3 | 30 backend (integration + handler), 1 moved | Whole boundary table against the running stack on the real date | Pass | 1 found by tests, fixed before commit |
 | T1.4 | 7 frontend (5 mapper, 2 form) | S1.3 "Try it" in a real browser, correct and resubmit | Pass | — (one false alarm explained) |
+| T1.5 | 23 backend (unit, context, integration) | Contract §11 steps followed on the real stack; wrong value; migration on existing rows | Pass | 1 gap found (`.env` not git-ignored), fixed |
 
 ### T1.1 — Same premium for every business type and insured value (S1.1)
 
@@ -299,3 +300,36 @@ One shared error mapper (`shared/problem.ts`, A11) and one form helper (`shared/
 | Change start date to 15 Jan 2027 and submit | Quote created, page moved to `/quotes/10` |
 
 **False alarm, not a defect:** the first browser run used 12 Feb 2027 as "T+61" and only one message appeared. The run was just after midnight UTC, so the business date (UTC by default, `NORTHGATE_TIME_ZONE`) had moved to 14 Dec 2026 and 12 Feb 2027 was exactly T+60, which is allowed. Rerun with T+61 taken from `GET /api/status` (13 Feb 2027): both messages shown. The browser script now reads T from the backend.
+
+### T1.5 — Quotes above the review limit need review; the limit is one setting and affects only new quotes (S1.5 AC1–AC4, D2, D4, D21, flags G3, T3)
+
+**Automated, backend** (`./mvnw verify`: 111 tests, 0 failures):
+
+| Check | Test | Result |
+|---|---|---|
+| S1.5 boundary: 500,000.00 → no review; 500,000.01 → review (AC1, AC2) | `ReviewRuleTests` (6 cases incl. a 750,000.00 limit) | Pass |
+| Reason names the limit the quote was decided with (T3) | `ReviewRuleTests.reasonNamesTheLimitItWasDecidedWith` | Pass |
+| AC4: the rule uses the configured limit | `ReviewPropertiesTests.theRuleUsesTheConfiguredLimit` | Pass |
+| Limits 10,000.00, 2,000,000.00 and `500000` accepted | `ReviewPropertiesTests` | Pass |
+| Limits 9,999.99, 2,000,000.01, 500,000.001, −1, or none, **stop the start-up** with a message naming `NORTHGATE_REVIEW_LIMIT` | `ReviewPropertiesTests` | Pass |
+| Decision and limit saved at creation | `QuoteTests.reviewDecisionAndLimitAreSavedAtCreation` | Pass |
+| API, default limit: 500,000.00 → `NOT_REQUIRED`, no reason; 500,000.01 → `NEEDS_REVIEW` with reason; saved decision shown when reopened; status reports `reviewLimit` | `QuoteReviewIntegrationTests` (4) | Pass |
+| **AC3 / D21**, limit set to 750,000.00: new 600,000.00 quote → `NOT_REQUIRED`; 750,000.01 → `NEEDS_REVIEW` "above 750,000.00"; a quote saved under 500,000.00 still `NEEDS_REVIEW` "above 500,000.00" | `QuoteReviewLimitChangeIntegrationTests` (2) | Pass |
+| Status endpoint and service include `reviewLimit` | `StatusControllerTests`, `StatusServiceTests` (updated) | Pass |
+
+**Manual, full stack in Compose**, following the API contract §11 steps literally:
+
+| Step | Result |
+|---|---|
+| Migration V2 on a database with 10 quotes from earlier manual runs | Applied; the 5 quotes above 500,000.00 marked `needs_review = true`, all with limit 500,000.00 |
+| Default: `GET /api/status`; create a Workshop 600,000.00 quote | `"reviewLimit":"500000.00"`; quote `NEEDS_REVIEW` with reason "Insured value above 500,000.00 — …" |
+| Step 2: `NORTHGATE_REVIEW_LIMIT=750000.00` in `prueba/.env`; step 3: `docker compose up -d backend` | Backend healthy again |
+| Step 4: `GET /api/status` | `"reviewLimit":"750000.00"` |
+| Step 5: open the earlier quote | Still `NEEDS_REVIEW`, limit 500,000.00, same reason |
+| Step 5: new Workshop 600,000.00 quote | `NOT_REQUIRED`, limit 750,000.00 |
+| Wrong value `NORTHGATE_REVIEW_LIMIT=5` | Backend did not start: "APPLICATION FAILED TO START … Property: northgate.reviewLimit … Reason: NORTHGATE_REVIEW_LIMIT must be an amount from 10,000.00 to 2,000,000.00 with at most two decimals" |
+| `.env` removed, backend restarted | Healthy, `"reviewLimit":"500000.00"` |
+
+**Gap found and fixed:** the steps tell the team to create `prueba/.env`, but git did not ignore it, so a local value could be committed by mistake. Added `prueba/.gitignore` with `.env`.
+
+**Not in T1.5 (by design):** the "Needs review" mark and reason on screen (T1.6); blocking the issue (T2.2); approval (Epic 6).

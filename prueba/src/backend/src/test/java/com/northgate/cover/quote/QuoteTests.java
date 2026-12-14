@@ -9,13 +9,15 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
 import com.northgate.cover.rating.BusinessType;
+import com.northgate.cover.review.ReviewRule;
+import com.northgate.cover.review.ReviewStatus;
 
 class QuoteTests {
 
 	private static final LocalDate CREATED_ON = LocalDate.of(2027, 3, 10);
 
 	private final Quote quote = Quote.create("Taller Ruiz", BusinessType.WORKSHOP, new BigDecimal("600000.00"),
-			LocalDate.of(2027, 3, 15), new BigDecimal("2970.00"), "Ana López", CREATED_ON,
+			LocalDate.of(2027, 3, 15), new BigDecimal("2970.00"), new ReviewRule(new BigDecimal("500000.00")), "Ana López", CREATED_ON,
 			Instant.parse("2027-03-10T09:00:00Z"));
 
 	@Test
@@ -40,9 +42,16 @@ class QuoteTests {
 	void leapDayStartEndsOn28FebruaryNextYear() {
 		// D27 / T4 at quote level (start-date window aside)
 		Quote leap = Quote.create("Leap Ltd", BusinessType.OFFICE, new BigDecimal("100000.00"),
-				LocalDate.of(2028, 2, 29), new BigDecimal("150.00"), "Ana López", LocalDate.of(2028, 1, 10),
+				LocalDate.of(2028, 2, 29), new BigDecimal("150.00"), new ReviewRule(new BigDecimal("500000.00")), "Ana López", LocalDate.of(2028, 1, 10),
 				Instant.parse("2028-01-10T09:00:00Z"));
 		assertThat(leap.getTermEnd()).isEqualTo(LocalDate.of(2029, 2, 28));
+	}
+
+	@Test
+	void reviewDecisionAndLimitAreSavedAtCreation() {
+		assertThat(quote.isNeedsReview()).isTrue();
+		assertThat(quote.getReviewLimit()).isEqualByComparingTo("500000.00");
+		assertThat(quote.reviewStatus()).isEqualTo(ReviewStatus.NEEDS_REVIEW);
 	}
 
 }

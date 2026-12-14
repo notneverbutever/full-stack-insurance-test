@@ -65,6 +65,8 @@ What was tested for each task, with results: [`tests/verification-log.md`](tests
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | db (Compose) | `northgate` |
 | `SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD` | backend | `jdbc:postgresql://localhost:5432/northgate`, `northgate`, `northgate` (Compose points the URL to `db`) |
 | `SERVER_PORT` | backend | `8080` |
+| `NORTHGATE_REVIEW_LIMIT` | backend | `500000.00`: quotes with an insured value above it need review. Steps to change it: [API contract §11](especificacion/api-contract.html#review-limit) |
+| `NORTHGATE_TIME_ZONE` | backend | `UTC`: the zone that defines "today" for every agent and rule |
 | `FRONTEND_PORT` | frontend (Compose) | `8080` |
 | `DB_PORT` | db (Compose) | `5432` |
 
