@@ -470,3 +470,37 @@ The business clock can be moved forward by whole days when `NORTHGATE_DEMO_CLOCK
 | `NORTHGATE_DEMO_CLOCK=false` | Status `demoClockEnabled: false`; `PUT /api/demo/today` → 409 `DEMO_CLOCK_DISABLED` with its message |
 
 **Not in T1.9 (by design):** an expired quote cannot be issued (S2.1, Epic 2); expired policies and the Expired filter (Epic 3, T3.2) use the same banner. Proposal T1 (memory only, reset on restart) is still to be confirmed.
+
+### Epic 1 end-to-end run
+
+Run after T1.9 on a fresh data volume (`docker compose down -v`, then `docker compose up --build -d --wait`), business date T = 14 Dec 2026. All three containers healthy.
+
+**Test suites:** backend `./mvnw verify` 134 tests, 0 failures; frontend `ng test` 53 tests, 0 failures; `ng build` clean.
+
+**S1.2 boundaries, through the API on the real date:**
+
+| Input | Value | Result |
+|---|---|---|
+| Insured value | 9,999.99 / 2,000,000.01 | 400 "Insured value must be between 10,000.00 and 2,000,000.00." |
+| Insured value | 10,000.00 / 2,000,000.00 | 201 (premium 150.00 / 2,640.00) |
+| Start date | T−1 / T+61 | 400 "Start date must be between 14 Dec 2026 and 12 Feb 2027." |
+| Start date | T / T+60 | 201 |
+| Business name | only spaces / 201 characters | 400 "Business name is required." / "…at most 200 characters." |
+| Business type | FARM | 400 "Business type must be one of: Office, Retail shop, Restaurant, Workshop." |
+| Insured value (S1.5 review limit) | 500,000.00 / 500,000.01 | 201 No review needed / 201 Needs review |
+
+**Every story through the browser:**
+
+| Story | Step | Result |
+|---|---|---|
+| S1.3 | "Try it": 5,000.00 and T+61 together | Both messages at once, each under its field; business name kept |
+| S1.1, S1.2 | The four PO examples through the New quote form | €150.00, €1,050.00, €2,970.00, €676.30, all as expected; valid until 12 Jan 2027 (C+29) |
+| S1.5, S1.6 | 600,000.00 and 512,345.67 | "Needs review" with "Insured value above 500,000.00 — must be approved by an agent other than its creator"; 100,000.00 and 500,000.00 show "No review needed" and no reason |
+| S1.4 | Quotes (13 in total) | 10 rows, newest first; "Page 1 of 2 · 13 quotes"; Next → 3 rows on page 2; a name opens its quote |
+| S1.4 | "Try it": Needs review filter | 4 quotes, all "Needs review" (the 4 above the limit) |
+| D29 | Banner: move to C+30 (13 Jan 2027) | Every quote "Expired" (screenshot checked); Needs review filter now "No quotes are waiting for review." |
+| D29 | Restart the backend | Back to 14 Dec 2026, quotes "Open" again |
+
+S1.5 AC3–AC4 (changing the limit affects only new quotes) were run on the real stack in T1.5 and not repeated here.
+
+**No defects found.** The first attempt of the run script clicked the demo banner's button instead of the form's (both are submit buttons); the script was corrected to click the form's button and the whole run repeated on a fresh volume. The app was not changed.
