@@ -287,7 +287,7 @@ Response: 200, Status (as above, with the new "today")</code></pre>
   "page": 0, "size": 10, "totalItems": 1, "totalPages": 1
 }</code></pre>
 <p>Errors: <code>400 VALIDATION_FAILED</code> on <code>filter</code> (unknown value) or <code>page</code>.</p>
-<div class="note">Built in T1.7: the list, paging and ordering; <code>page</code> errors (negative, or not a number) under the <code>page</code> field. The <code>filter</code> parameter arrives with T1.8.</div>
+<div class="note">Built in T1.7–T1.8: the list, paging and ordering; <code>filter</code> (unknown value under the <code>filter</code> field: "Filter must be one of: all, needs-review."); <code>page</code> errors under the <code>page</code> field. "Not reviewed yet" joins the <code>needs-review</code> condition with the review itself (Epic 6).</div>
 
 <!-- ============================================================ -->
 <h2 id="review">6. Review a quote (S6.1)</h2>

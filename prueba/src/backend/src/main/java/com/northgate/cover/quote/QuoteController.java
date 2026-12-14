@@ -15,6 +15,7 @@ import com.northgate.cover.shared.PageResponse;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 
 @RestController
 @RequestMapping("/api/quotes")
@@ -33,11 +34,12 @@ class QuoteController {
 		return ResponseEntity.created(URI.create("/api/quotes/" + quote.id())).body(quote);
 	}
 
-	/** Quote list (S1.4), 10 per page, zero-based {@code page}. The "Needs review" filter arrives with T1.8. */
+	/** Quote list (S1.4), 10 per page, zero-based {@code page}; {@code filter} is all or needs-review. */
 	@GetMapping
 	PageResponse<QuoteSummary> list(
+			@RequestParam(defaultValue = "all") @Pattern(regexp = "all|needs-review", message = QuoteFilter.ALLOWED) String filter,
 			@RequestParam(defaultValue = "0") @Min(value = 0, message = "Page must be 0 or more.") int page) {
-		return quoteService.list(page);
+		return quoteService.list(QuoteFilter.fromValue(filter).orElseThrow(), page);
 	}
 
 	@GetMapping("/{id}")

@@ -46,11 +46,15 @@ class QuoteListIntegrationTests {
 		jdbc.execute("truncate table quote restart identity cascade");
 	}
 
-	/** Quote n created n minutes after 08:00 on {@code createdOn}. */
+	/** Quote n created n minutes after 08:00 on {@code createdOn}, starting 5 days later. */
 	private Quote save(int n, String insuredValue, LocalDate createdOn) {
+		return save(n, insuredValue, createdOn, createdOn.plusDays(5));
+	}
+
+	private Quote save(int n, String insuredValue, LocalDate createdOn, LocalDate startDate) {
 		Instant createdAt = createdOn.atTime(8, 0).toInstant(java.time.ZoneOffset.UTC).plus(n, ChronoUnit.MINUTES);
 		return quotes.save(Quote.create("Business " + n, BusinessType.OFFICE, new BigDecimal(insuredValue),
-				createdOn.plusDays(5), new BigDecimal("150.00"), LIMIT_500K, "Ana López", createdOn, createdAt));
+				startDate, new BigDecimal("150.00"), LIMIT_500K, "Ana López", createdOn, createdAt));
 	}
 
 	@Test
@@ -139,6 +143,49 @@ class QuoteListIntegrationTests {
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.errors[0].field").value("page"))
 			.andExpect(jsonPath("$.errors[0].message").value("Page must be a number."));
+	}
+
+	// ---- T1.8: "Needs review" filter (S1.4 AC2) ----
+
+	@Test
+	void needsReviewFilterKeepsOnlyQuotesThatStillNeedAndCanGetAReview() throws Exception {
+		LocalDate t = FixedClockConfiguration.TODAY;
+		save(1, "600000.00", t); // needs review, valid, starts T+5 → in
+		save(2, "500000.00", t); // at the limit, no review → out
+		save(3, "600000.00", t.minusDays(30)); // expired (C+30 = T) → out
+		save(4, "600000.00", t.minusDays(29), t.plusDays(1)); // last valid day is T → in
+		save(5, "600000.00", t.minusDays(10), t.minusDays(1)); // start date T−1 has passed (D19) → out
+		save(6, "600000.00", t.minusDays(10), t); // starts today → in
+
+		mvc.perform(get("/api/quotes").param("filter", "needs-review"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.totalItems").value(3))
+			.andExpect(jsonPath("$.items[*].businessName").value(contains("Business 1", "Business 6", "Business 4")))
+			.andExpect(jsonPath("$.items[*].reviewStatus").value(contains("NEEDS_REVIEW", "NEEDS_REVIEW", "NEEDS_REVIEW")))
+			.andExpect(jsonPath("$.items[*].state").value(contains("OPEN", "OPEN", "OPEN")));
+
+		mvc.perform(get("/api/quotes").param("filter", "all")).andExpect(jsonPath("$.totalItems").value(6));
+		mvc.perform(get("/api/quotes")).andExpect(jsonPath("$.totalItems").value(6));
+	}
+
+	@Test
+	void needsReviewFilterIsPagedLikeTheFullList() throws Exception {
+		for (int n = 1; n <= 12; n++) {
+			save(n, n % 2 == 0 ? "600000.00" : "100000.00", FixedClockConfiguration.TODAY);
+		}
+		mvc.perform(get("/api/quotes").param("filter", "needs-review"))
+			.andExpect(jsonPath("$.totalItems").value(6))
+			.andExpect(jsonPath("$.totalPages").value(1))
+			.andExpect(jsonPath("$.items[0].businessName").value("Business 12"));
+	}
+
+	@Test
+	void refusesAnUnknownFilterUnderTheFilterField() throws Exception {
+		mvc.perform(get("/api/quotes").param("filter", "expired"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+			.andExpect(jsonPath("$.errors[0].field").value("filter"))
+			.andExpect(jsonPath("$.errors[0].message").value("Filter must be one of: all, needs-review."));
 	}
 
 }

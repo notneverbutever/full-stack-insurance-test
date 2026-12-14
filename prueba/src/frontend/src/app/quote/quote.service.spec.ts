@@ -33,12 +33,17 @@ describe('QuoteService', () => {
     expect(await result).toEqual(WORKSHOP_QUOTE);
   });
 
-  it('lists quotes with GET /api/quotes?page=', async () => {
+  it('lists quotes with GET /api/quotes?filter=&page=', async () => {
     const result = firstValueFrom(service.list(2));
-    const req = http.expectOne('/api/quotes?page=2');
+    const req = http.expectOne('/api/quotes?filter=all&page=2');
     expect(req.request.method).toBe('GET');
     req.flush({ items: [], page: 2, size: 10, totalItems: 23, totalPages: 3 });
     expect((await result).totalItems).toBe(23);
+  });
+
+  it('asks for quotes needing review', () => {
+    service.list(0, 'needs-review').subscribe();
+    http.expectOne('/api/quotes?filter=needs-review&page=0').flush({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 });
   });
 
   it('opens a quote with GET /api/quotes/{id}', async () => {

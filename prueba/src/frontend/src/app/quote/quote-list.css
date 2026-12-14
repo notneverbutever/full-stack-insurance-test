@@ -105,3 +105,25 @@ tbody tr:last-child td {
   background: #fdecea;
   color: var(--danger);
 }
+
+.filters {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.filters a {
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.filters a.active {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}

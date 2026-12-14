@@ -37,10 +37,13 @@ describe('QuoteList', () => {
     }).compileComponents();
   });
 
-  async function render(pageParam?: string) {
+  async function render(pageParam?: string, filterParam?: string) {
     const fixture = TestBed.createComponent(QuoteList);
     if (pageParam !== undefined) {
       fixture.componentRef.setInput('page', pageParam);
+    }
+    if (filterParam !== undefined) {
+      fixture.componentRef.setInput('filter', filterParam);
     }
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
@@ -94,13 +97,13 @@ describe('QuoteList', () => {
   it('asks the API for the first page by default', async () => {
     list.mockReturnValue(of(page([row(1)], 0, 1)));
     await render();
-    expect(list).toHaveBeenCalledWith(0);
+    expect(list).toHaveBeenCalledWith(0, 'all');
   });
 
   it('asks for the page in the address, one-based for people, zero-based for the API (S1.4 AC3)', async () => {
     list.mockReturnValue(of(page([row(21), row(22), row(23)], 2, 23)));
     const pageEl = await render('3');
-    expect(list).toHaveBeenCalledWith(2);
+    expect(list).toHaveBeenCalledWith(2, 'all');
     expect(pageEl.querySelector('.pager')?.textContent).toContain('Page 3 of 3 · 23 quotes');
   });
 
@@ -124,7 +127,7 @@ describe('QuoteList', () => {
   it('treats a page that is not a positive number as page 1', async () => {
     list.mockReturnValue(of(page([row(1)], 0, 1)));
     await render('abc');
-    expect(list).toHaveBeenCalledWith(0);
+    expect(list).toHaveBeenCalledWith(0, 'all');
   });
 
   it('invites the agent to create a quote when there are none', async () => {
@@ -138,5 +141,49 @@ describe('QuoteList', () => {
     list.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     const pageEl = await render();
     expect(pageEl.querySelector('[role=alert]')?.textContent).toContain('cannot be reached');
+  });
+
+  // ---- T1.8: "Needs review" filter (S1.4 AC2) ----
+
+  it('offers All quotes and Needs review, with All selected by default', async () => {
+    list.mockReturnValue(of(page([row(1)], 0, 1)));
+    const pageEl = await render();
+    const filters = Array.from(pageEl.querySelectorAll('.filters a')).map((a) => [
+      a.textContent?.trim(),
+      a.getAttribute('href'),
+      a.classList.contains('active'),
+    ]);
+    expect(filters).toEqual([
+      ['All quotes', '/', true],
+      ['Needs review', '/?filter=needs-review', false],
+    ]);
+  });
+
+  it('asks the API for quotes needing review when the filter is in the address', async () => {
+    list.mockReturnValue(of(page([row(42, { reviewStatus: 'NEEDS_REVIEW' })], 0, 1)));
+    const pageEl = await render(undefined, 'needs-review');
+    expect(list).toHaveBeenCalledWith(0, 'needs-review');
+    expect(pageEl.querySelector('.filters a.active')?.textContent?.trim()).toBe('Needs review');
+    expect(pageEl.querySelector('.filters a.active')?.getAttribute('aria-current')).toBe('page');
+    expect(pageEl.querySelector('tbody .review-mark')?.textContent?.trim()).toBe('Needs review');
+  });
+
+  it('combines the filter with the page', async () => {
+    list.mockReturnValue(of(page([row(1)], 1, 15)));
+    await render('2', 'needs-review');
+    expect(list).toHaveBeenCalledWith(1, 'needs-review');
+  });
+
+  it('ignores an unknown filter and lists all quotes', async () => {
+    list.mockReturnValue(of(page([row(1)], 0, 1)));
+    await render(undefined, 'expired');
+    expect(list).toHaveBeenCalledWith(0, 'all');
+  });
+
+  it('says so when no quote is waiting for review', async () => {
+    list.mockReturnValue(of(page([], 0, 0)));
+    const pageEl = await render(undefined, 'needs-review');
+    expect(pageEl.textContent).toContain('No quotes are waiting for review.');
+    expect(pageEl.textContent).not.toContain('No quotes yet.');
   });
 });

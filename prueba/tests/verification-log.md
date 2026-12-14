@@ -168,6 +168,7 @@ One defect found (nginx 60 s wait, see T0.6), fixed and retested.
 | T1.5 | 23 backend (unit, context, integration) | Contract §11 steps followed on the real stack; wrong value; migration on existing rows | Pass | 1 gap found (`.env` not git-ignored), fixed |
 | T1.6 | 3 frontend | S1.6 "Try it" through the form in a real browser | Pass | — |
 | T1.7 | 6 backend (integration), 9 frontend | Quote list used in a real browser: open, page, open a quote | Pass | — |
+| T1.8 | 3 backend (integration), 6 frontend | S1.4 "Try it" in a real browser; filter count cross-checked in SQL | Pass | — |
 
 ### T1.1 — Same premium for every business type and insured value (S1.1)
 
@@ -390,3 +391,42 @@ One shared error mapper (`shared/problem.ts`, A11) and one form helper (`shared/
 | Click a business name | Opened `/quotes/4` with its premium |
 
 **Not in T1.7 (by design):** the "Needs review" filter (T1.8, AC2); Issue and Review actions from the quote (Epics 2 and 6); "Issued" state appears once issuing exists.
+
+### T1.8 — Agent filters the list to "Needs review" (S1.4 AC2)
+
+The filter keeps quotes that need review, are still valid (D9) and start today or later (D19). "Not reviewed yet" is added with the review itself in Epic 6 (no review can exist before then).
+
+**Automated, backend** (`./mvnw verify`: 120 tests, 0 failures), `QuoteListIntegrationTests` +3, today fixed at 10 Mar 2027:
+
+| Quote | Expected | Result |
+|---|---|---|
+| 600,000.00, created T, starts T+5 | In | Pass |
+| 500,000.00 (at the limit, no review) | Out | Pass |
+| 600,000.00, created T−30 (expired today) | Out | Pass |
+| 600,000.00, created T−29 (last valid day is today) | In | Pass |
+| 600,000.00, start date T−1 (passed, D19) | Out | Pass |
+| 600,000.00, start date T | In | Pass |
+| Result: 3 quotes, newest first, all `NEEDS_REVIEW` and `OPEN`; `filter=all` and no filter both give 6 | | Pass |
+| 12 quotes, 6 needing review → filter returns 6, newest first, one page | | Pass |
+| `filter=expired` → 400 under `filter`: "Filter must be one of: all, needs-review." | | Pass |
+
+**Automated, frontend** (`ng test`: 44 tests, 0 failures; `quote-list.spec.ts` +5, `quote.service.spec.ts` +1):
+
+| Check | Result |
+|---|---|
+| "All quotes" (selected by default) and "Needs review" offered, with their addresses | Pass |
+| `?filter=needs-review` asks the API for that filter; "Needs review" marked active and `aria-current` | Pass |
+| Filter combined with the page (`?page=2&filter=needs-review` → API page 1, needs-review) | Pass |
+| Unknown filter in the address → all quotes | Pass |
+| Nothing waiting → "No quotes are waiting for review." | Pass |
+| `GET /api/quotes?filter=needs-review&page=0` | Pass |
+
+**Manual, real browser** (S1.4 "Try it", running stack, today 14 Dec 2026):
+
+| Step | Result |
+|---|---|
+| Create "Try Big Ltd" (600,000.00) and "Try Small Ltd" (100,000.00) | `NEEDS_REVIEW` / `NOT_REQUIRED` |
+| Quotes → All quotes | Both at the top of the list, 16 quotes in total |
+| Click **Needs review** | `/quotes?filter=needs-review`: 7 quotes, all "Needs review"; "Try Big Ltd" shown, "Try Small Ltd" not (screenshot checked) |
+| Click **All quotes** | Back to `/quotes`, full list |
+| Cross-check in SQL | 8 quotes need review; 7 meet the filter. The one left out (quote 7) starts 13 Dec 2026, which had passed: excluded by D19, as intended |

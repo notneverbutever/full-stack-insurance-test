@@ -73,3 +73,6 @@ export interface QuoteSummary {
 }
 
 export const QUOTE_STATE_LABELS: Record<QuoteState, string> = { OPEN: 'Open', ISSUED: 'Issued', EXPIRED: 'Expired' };
+
+/** Values of ?filter= on the quote list (api-contract.html §5). */
+export type QuoteFilter = 'all' | 'needs-review';

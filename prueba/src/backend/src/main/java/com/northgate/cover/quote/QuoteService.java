@@ -43,10 +43,14 @@ public class QuoteService {
 	private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
 	@Transactional(readOnly = true)
-	public PageResponse<QuoteSummary> list(int page) {
+	public PageResponse<QuoteSummary> list(QuoteFilter filter, int page) {
 		LocalDate today = clock.today();
-		return PageResponse.from(quotes.findAll(PageRequest.of(page, PageResponse.PAGE_SIZE, NEWEST_FIRST)),
-				quote -> QuoteSummary.from(quote, today));
+		PageRequest request = PageRequest.of(page, PageResponse.PAGE_SIZE, NEWEST_FIRST);
+		var found = switch (filter) {
+			case ALL -> quotes.findAll(request);
+			case NEEDS_REVIEW -> quotes.findAwaitingReview(today, request);
+		};
+		return PageResponse.from(found, quote -> QuoteSummary.from(quote, today));
 	}
 
 	@Transactional(readOnly = true)
