@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -94,6 +95,18 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 			}
 		}
 		return super.handleHttpMessageNotReadable(ex, headers, status, request);
+	}
+
+	/** A query or path parameter of the wrong type ("?page=abc") is a field error under that parameter. */
+	@Override
+	protected ResponseEntity<Object> handleTypeMismatch(TypeMismatchException ex, HttpHeaders headers,
+			HttpStatusCode status, WebRequest request) {
+		String field = ex.getPropertyName();
+		if (field == null) {
+			return super.handleTypeMismatch(ex, headers, status, request);
+		}
+		return validationProblem(ex, headers, status, request,
+				List.of(new FieldError(field, wrongTypeMessage(field, ex.getRequiredType()))));
 	}
 
 	/** Adds the default {@code code} to every framework error that does not have one yet. */

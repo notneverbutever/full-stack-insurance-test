@@ -1,10 +1,15 @@
 package com.northgate.cover.quote;
 
+import java.time.LocalDate;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.northgate.cover.rating.RatingCalculator;
 import com.northgate.cover.review.ReviewRule;
+import com.northgate.cover.shared.PageResponse;
 import com.northgate.cover.shared.time.BusinessClock;
 
 @Service
@@ -32,6 +37,16 @@ public class QuoteService {
 				request.startDate(), ratingCalculator.annualPremium(request.businessType(), request.insuredValue()),
 				reviewRule, request.createdBy(), clock.today(), clock.now());
 		return QuoteResponse.from(quotes.save(quote), clock.today());
+	}
+
+	/** Newest created first; equal times fall back to the newest id, so pages are stable (S1.4 AC3). */
+	private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+
+	@Transactional(readOnly = true)
+	public PageResponse<QuoteSummary> list(int page) {
+		LocalDate today = clock.today();
+		return PageResponse.from(quotes.findAll(PageRequest.of(page, PageResponse.PAGE_SIZE, NEWEST_FIRST)),
+				quote -> QuoteSummary.from(quote, today));
 	}
 
 	@Transactional(readOnly = true)

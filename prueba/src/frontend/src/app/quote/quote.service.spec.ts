@@ -33,6 +33,14 @@ describe('QuoteService', () => {
     expect(await result).toEqual(WORKSHOP_QUOTE);
   });
 
+  it('lists quotes with GET /api/quotes?page=', async () => {
+    const result = firstValueFrom(service.list(2));
+    const req = http.expectOne('/api/quotes?page=2');
+    expect(req.request.method).toBe('GET');
+    req.flush({ items: [], page: 2, size: 10, totalItems: 23, totalPages: 3 });
+    expect((await result).totalItems).toBe(23);
+  });
+
   it('opens a quote with GET /api/quotes/{id}', async () => {
     const result = firstValueFrom(service.get(42));
     const req = http.expectOne('/api/quotes/42');

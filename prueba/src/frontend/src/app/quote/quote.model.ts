@@ -59,3 +59,17 @@ export interface Quote {
   policyNumber: string | null;
   review: QuoteReview;
 }
+
+/** One row of the quote list (S1.4 AC1). */
+export interface QuoteSummary {
+  id: number;
+  businessName: string;
+  businessType: BusinessType;
+  createdOn: string;
+  lastValidDate: string;
+  annualPremium: string;
+  reviewStatus: ReviewStatus;
+  state: QuoteState;
+}
+
+export const QUOTE_STATE_LABELS: Record<QuoteState, string> = { OPEN: 'Open', ISSUED: 'Issued', EXPIRED: 'Expired' };

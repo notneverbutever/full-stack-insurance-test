@@ -167,6 +167,7 @@ One defect found (nginx 60 s wait, see T0.6), fixed and retested.
 | T1.4 | 7 frontend (5 mapper, 2 form) | S1.3 "Try it" in a real browser, correct and resubmit | Pass | — (one false alarm explained) |
 | T1.5 | 23 backend (unit, context, integration) | Contract §11 steps followed on the real stack; wrong value; migration on existing rows | Pass | 1 gap found (`.env` not git-ignored), fixed |
 | T1.6 | 3 frontend | S1.6 "Try it" through the form in a real browser | Pass | — |
+| T1.7 | 6 backend (integration), 9 frontend | Quote list used in a real browser: open, page, open a quote | Pass | — |
 
 ### T1.1 — Same premium for every business type and insured value (S1.1)
 
@@ -353,3 +354,39 @@ One shared error mapper (`shared/problem.ts`, A11) and one form helper (`shared/
 | Retail shop 500,000.00 | Opened `/quotes/14`: mark "No review needed", no reason box |
 
 **Not in T1.6 (by design):** S1.6 AC2 (a quote that needs review cannot be issued) is verified with issuing in T2.2.
+
+### T1.7 — Agent sees quotes 10 per page, newest first, with state and review status, and opens one (S1.4 AC1, AC3, AC4; D14, D28)
+
+**Automated, backend** (`./mvnw verify`: 117 tests, 0 failures). `QuoteListIntegrationTests` (6) on PostgreSQL, table emptied before each test, today fixed at 10 Mar 2027:
+
+| Check | Result |
+|---|---|
+| 23 quotes: page 0 has 10, newest first (Business 23 … 14); `totalItems` 23, `totalPages` 3; page 2 has Business 3, 2, 1; page 3 is empty, not an error (AC3) | Pass |
+| Order follows creation time, not insertion order | Pass |
+| Each row: name, type, created on, last valid date, premium, review status, state (AC1); created C−30 → `EXPIRED`, C−29 → `OPEN` (D9) | Pass |
+| No quotes → empty page, 200 | Pass |
+| A row's id opens the quote (AC4) | Pass |
+| `page=-1` → 400 under `page` "Page must be 0 or more."; `page=abc` → 400 under `page` "Page must be a number." | Pass |
+
+**Automated, frontend** (`ng test`: 38 tests, 0 failures; `quote-list.spec.ts` 8, `quote.service.spec.ts` +1):
+
+| Check | Result |
+|---|---|
+| Columns Business, Created, Valid until, Annual premium, Review, State; each row's values and labels (Needs review / No review needed, Open / Expired) | Pass |
+| Business name links to `/quotes/{id}` (AC4) | Pass |
+| First page by default; `?page=3` in the address asks the API for page 2 (one-based for people, zero-based for the API) | Pass |
+| Previous/Next offered only where there is a page to go to | Pass |
+| A page that is not a positive number is treated as page 1 | Pass |
+| No quotes → "No quotes yet." with a link to create one; list cannot load → message | Pass |
+| `GET /api/quotes?page=2` | Pass |
+
+**Manual, real browser** (running stack, 14 quotes from earlier manual runs):
+
+| Step | Result |
+|---|---|
+| `GET /api/quotes?page=0` | `page` 0, `size` 10, `totalItems` 14, `totalPages` 2; ids 14, 13, 12, 11… |
+| Home → **Quotes** in the top bar | `/quotes`: 10 rows, newest first, marks shown (screenshot checked); "Page 1 of 2 · 14 quotes" |
+| **Next →** | `/quotes?page=2`: 4 rows; "Page 2 of 2" |
+| Click a business name | Opened `/quotes/4` with its premium |
+
+**Not in T1.7 (by design):** the "Needs review" filter (T1.8, AC2); Issue and Review actions from the quote (Epics 2 and 6); "Issued" state appears once issuing exists.

@@ -2,10 +2,8 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, input, signal, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { problemMessage } from '../shared/problem';
-import { Quote, REVIEW_STATUS_LABELS, businessTypeLabel } from './quote.model';
+import { QUOTE_STATE_LABELS, Quote, REVIEW_STATUS_LABELS, businessTypeLabel } from './quote.model';
 import { QuoteService } from './quote.service';
-
-const STATE_LABELS: Record<Quote['state'], string> = { OPEN: 'Open', ISSUED: 'Issued', EXPIRED: 'Expired' };
 
 /** Quote detail (S1.2 AC1, AC7, AC8): premium, term and last valid date; review mark and reason (S1.6). */
 @Component({
@@ -23,7 +21,7 @@ export class QuoteDetail implements OnInit {
   protected readonly quote = signal<Quote | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly typeLabel = businessTypeLabel;
-  protected readonly stateLabels = STATE_LABELS;
+  protected readonly stateLabels = QUOTE_STATE_LABELS;
   protected readonly reviewLabels = REVIEW_STATUS_LABELS;
 
   ngOnInit(): void {

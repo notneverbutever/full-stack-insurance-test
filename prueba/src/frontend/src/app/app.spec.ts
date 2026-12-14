@@ -39,10 +39,7 @@ describe('App', () => {
     expect(sections).toEqual(['Quotes', 'Policies']);
   });
 
-  it.each([
-    ['/quotes', 'Quotes'],
-    ['/policies', 'Policies'],
-  ])('%s opens its placeholder page', async (url, heading) => {
+  it.each([['/policies', 'Policies']])('%s opens its placeholder page', async (url, heading) => {
     const page = await renderAt(url);
     expect(page.querySelector('h1')?.textContent).toContain(heading);
     expect(page.textContent).toContain('coming soon');

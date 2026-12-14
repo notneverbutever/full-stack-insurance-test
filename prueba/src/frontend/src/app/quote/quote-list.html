@@ -1,0 +1,61 @@
+<header class="heading">
+  <h1>Quotes</h1>
+  <a class="button" routerLink="/quotes/new">New quote</a>
+</header>
+
+@let s = state();
+@if (s.kind === 'loading') {
+  <p class="muted">Loading quotes…</p>
+} @else if (s.kind === 'error') {
+  <p class="form-error" role="alert">{{ s.message }}</p>
+} @else if (s.page.totalItems === 0) {
+  <p class="muted">No quotes yet. <a routerLink="/quotes/new">Create the first one.</a></p>
+} @else {
+  <table>
+    <thead>
+      <tr>
+        <th>Business</th>
+        <th>Created</th>
+        <th>Valid until</th>
+        <th class="amount">Annual premium</th>
+        <th>Review</th>
+        <th>State</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (q of s.page.items; track q.id) {
+        <tr>
+          <td>
+            <a [routerLink]="['/quotes', q.id]">{{ q.businessName }}</a>
+            <span class="muted type">{{ typeLabel(q.businessType) }}</span>
+          </td>
+          <td>{{ q.createdOn | date: 'd MMM y' }}</td>
+          <td>{{ q.lastValidDate | date: 'd MMM y' }}</td>
+          <td class="amount">{{ q.annualPremium | currency: 'EUR' : 'symbol' : '1.2-2' }}</td>
+          <td>
+            <span class="review-mark" [class]="q.reviewStatus">{{
+              reviewLabels[q.reviewStatus]
+            }}</span>
+          </td>
+          <td>
+            <span class="state" [class]="q.state">{{ stateLabels[q.state] }}</span>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  <nav class="pager" aria-label="Pages">
+    @if (pageNumber() > 1) {
+      <a [routerLink]="[]" [queryParams]="{ page: pageNumber() - 1 }">← Previous</a>
+    } @else {
+      <span class="disabled">← Previous</span>
+    }
+    <span>Page {{ pageNumber() }} of {{ s.page.totalPages }} · {{ s.page.totalItems }} quotes</span>
+    @if (pageNumber() < s.page.totalPages) {
+      <a [routerLink]="[]" [queryParams]="{ page: pageNumber() + 1 }">Next →</a>
+    } @else {
+      <span class="disabled">Next →</span>
+    }
+  </nav>
+}
