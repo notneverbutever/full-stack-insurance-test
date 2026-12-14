@@ -1,14 +1,15 @@
 import { Component, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { problemMessage } from '../shared/problem';
+import { FormErrors } from '../shared/form-errors';
 import { BUSINESS_TYPES, BusinessType, CreateQuoteRequest } from './quote.model';
 import { QuoteService } from './quote.service';
 
-/** New quote form (S1.2). Refusals under each field arrive with T1.4. */
+/** New quote form (S1.2). Every refusal shows under its field or at the top (S1.3). */
 @Component({
   selector: 'app-quote-new',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, NgTemplateOutlet],
   templateUrl: './quote-new.html',
   styleUrl: './quote-form.css',
 })
@@ -18,7 +19,6 @@ export class QuoteNew {
 
   protected readonly businessTypes = BUSINESS_TYPES;
   protected readonly submitting = signal(false);
-  protected readonly error = signal<string | null>(null);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     businessName: '',
@@ -27,6 +27,8 @@ export class QuoteNew {
     startDate: '',
     createdBy: '',
   });
+
+  protected readonly errors = new FormErrors(this.form);
 
   protected submit(): void {
     if (this.submitting()) {
@@ -39,11 +41,11 @@ export class QuoteNew {
       insuredValue: value.insuredValue.trim(),
     };
     this.submitting.set(true);
-    this.error.set(null);
+    this.errors.clear();
     this.quotes.create(request).subscribe({
       next: (quote) => this.router.navigate(['/quotes', quote.id]),
       error: (err: unknown) => {
-        this.error.set(problemMessage(err));
+        this.errors.apply(err);
         this.submitting.set(false);
       },
     });

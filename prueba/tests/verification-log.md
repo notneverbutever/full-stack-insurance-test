@@ -164,6 +164,7 @@ One defect found (nginx 60 s wait, see T0.6), fixed and retested.
 | T1.1 | 29 backend (unit) | Expected values recomputed independently | Pass | — |
 | T1.2 | 17 backend (unit + integration), 8 frontend | API through nginx; database rows; form submitted in a real browser | Pass | 1 found in the manual run, fixed before commit; 1 test mock fixed |
 | T1.3 | 30 backend (integration + handler), 1 moved | Whole boundary table against the running stack on the real date | Pass | 1 found by tests, fixed before commit |
+| T1.4 | 7 frontend (5 mapper, 2 form) | S1.3 "Try it" in a real browser, correct and resubmit | Pass | — (one false alarm explained) |
 
 ### T1.1 — Same premium for every business type and insured value (S1.1)
 
@@ -271,3 +272,30 @@ Also checked: 200 characters with spaces around them accepted and saved without 
 | S1.3 "Try it": 5,000.00 + T+61 | 400 with both field errors |
 
 **Not in T1.3 (by design):** the form still shows only the top message ("Some details are not valid."); messages under each field, several at once with input kept, arrive with T1.4.
+
+### T1.4 — Every refusal shows under its field or at the top, several at once, input kept (S1.3 AC1–AC3)
+
+One shared error mapper (`shared/problem.ts`, A11) and one form helper (`shared/form-errors.ts`) that later forms reuse.
+
+**Automated, frontend** (`ng test`: 27 tests, 0 failures):
+
+| Check (refusal point) | Test | Result |
+|---|---|---|
+| Field errors go under their control, several at once (3; AC2) | `problem.spec.ts` | Pass |
+| Two messages for the same field are both kept | `problem.spec.ts` | Pass |
+| Errors with no field, or for a field the form does not have, go to the top (3) | `problem.spec.ts` | Pass |
+| A business refusal (409) shows its detail at the top (AC1) | `problem.spec.ts` | Pass |
+| Unreachable backend (status 0, or 504 with an HTML body) → "cannot be reached" | `problem.spec.ts` | Pass |
+| **S1.3 "Try it"** on the form: both messages under `insuredValue` and `startDate`, fields marked `aria-invalid`, nothing repeated at the top, all typed values kept (2, 3, 4) | `quote-new.spec.ts` | Pass |
+| Editing a field removes only that field's message | `quote-new.spec.ts` | Pass |
+| Top-of-form refusal keeps typed values and re-enables the button (from T1.2) | `quote-new.spec.ts` | Pass |
+
+**Manual, real browser** (headless Chrome driven via the DevTools protocol, full stack in Compose):
+
+| Step | Result |
+|---|---|
+| Fill Workshop, insured value 5,000.00, start date T+61, submit | Stayed on `/quotes/new`; under Insured value: "Insured value must be between 10,000.00 and 2,000,000.00."; under Start date: "Start date must be between 14 Dec 2026 and 12 Feb 2027."; both fields outlined red (`aria-invalid`); no top message; every typed value still in the form (screenshot checked) |
+| Change insured value to 50,000.00 | Its message disappeared; the start-date message stayed |
+| Change start date to 15 Jan 2027 and submit | Quote created, page moved to `/quotes/10` |
+
+**False alarm, not a defect:** the first browser run used 12 Feb 2027 as "T+61" and only one message appeared. The run was just after midnight UTC, so the business date (UTC by default, `NORTHGATE_TIME_ZONE`) had moved to 14 Dec 2026 and 12 Feb 2027 was exactly T+60, which is allowed. Rerun with T+61 taken from `GET /api/status` (13 Feb 2027): both messages shown. The browser script now reads T from the backend.
