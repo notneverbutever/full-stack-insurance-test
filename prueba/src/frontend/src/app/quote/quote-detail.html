@@ -1,0 +1,35 @@
+@if (quote(); as q) {
+  <header class="heading">
+    <h1>{{ q.businessName }}</h1>
+    <span class="state" [class]="q.state">{{ stateLabels[q.state] }}</span>
+    <span class="review-mark" [class]="q.review.status">{{ reviewLabels[q.review.status] }}</span>
+  </header>
+  <p class="sub">Quote {{ q.id }} · {{ typeLabel(q.businessType) }}</p>
+
+  @if (q.review.reason; as reason) {
+    <p class="review-reason" role="note"><strong>{{ reviewLabels[q.review.status] }}:</strong> {{ reason }}</p>
+  }
+
+  <section class="premium" aria-label="Annual premium">
+    <span class="label">Annual premium</span>
+    <span class="amount">{{ q.annualPremium | currency: 'EUR' : 'symbol' : '1.2-2' }}</span>
+  </section>
+
+  <dl>
+    <dt>Insured value</dt>
+    <dd>{{ q.insuredValue | currency: 'EUR' : 'symbol' : '1.2-2' }}</dd>
+    <dt>Term</dt>
+    <dd>{{ q.startDate | date: 'd MMM y' }} – {{ q.termEnd | date: 'd MMM y' }}</dd>
+    <dt>Valid until</dt>
+    <dd>{{ q.lastValidDate | date: 'd MMM y' }} <span class="hint">(last day it can be issued)</span></dd>
+    <dt>Created</dt>
+    <dd>{{ q.createdOn | date: 'd MMM y' }} by {{ q.createdBy }}</dd>
+  </dl>
+
+  <p><a routerLink="/quotes/new">Create another quote</a></p>
+} @else if (error(); as message) {
+  <h1>Quote</h1>
+  <p class="form-error" role="alert">{{ message }}</p>
+} @else {
+  <p class="loading">Loading quote…</p>
+}

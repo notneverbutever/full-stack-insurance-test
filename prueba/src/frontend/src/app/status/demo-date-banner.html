@@ -1,0 +1,25 @@
+@if (status(); as s) {
+  @if (s.demoClockEnabled) {
+    <aside class="demo" aria-label="Demo date">
+      <span>
+        <strong>Demo date:</strong> business date is
+        <strong>{{ s.today | date: 'd MMM y' : 'UTC' }}</strong>
+      </span>
+      <form class="move" [formGroup]="form" (ngSubmit)="move()">
+        <label for="demo-today">Move forward to</label>
+        <input
+          id="demo-today"
+          type="date"
+          formControlName="today"
+          [min]="dayAfter(s.today)"
+          [attr.aria-invalid]="error() ? true : null"
+          [attr.aria-describedby]="error() ? 'demo-today-error' : null"
+        />
+        <button type="submit" [disabled]="saving()">Move date</button>
+        @if (error(); as message) {
+          <span class="error" id="demo-today-error" role="alert">{{ message }}</span>
+        }
+      </form>
+    </aside>
+  }
+}

@@ -1,0 +1,2 @@
+# Local settings for docker compose (e.g. NORTHGATE_REVIEW_LIMIT); never committed
+.env

@@ -1,0 +1,78 @@
+<h1>New quote</h1>
+
+@if (errors.form().length > 0) {
+  <div class="form-error" role="alert">
+    @for (message of errors.form(); track $index) {
+      <p>{{ message }}</p>
+    }
+  </div>
+}
+
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <label for="businessName">Business name</label>
+  <input
+    id="businessName"
+    formControlName="businessName"
+    autocomplete="organization"
+    [attr.aria-invalid]="errors.has('businessName')"
+    aria-describedby="businessName-error"
+  />
+  <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'businessName' }" />
+
+  <label for="businessType">Business type</label>
+  <select
+    id="businessType"
+    formControlName="businessType"
+    [attr.aria-invalid]="errors.has('businessType')"
+    aria-describedby="businessType-error"
+  >
+    <option value="" disabled>Choose a business type</option>
+    @for (type of businessTypes; track type.value) {
+      <option [value]="type.value">{{ type.label }}</option>
+    }
+  </select>
+  <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'businessType' }" />
+
+  <label for="insuredValue">Insured value (€)</label>
+  <input
+    id="insuredValue"
+    formControlName="insuredValue"
+    inputmode="decimal"
+    placeholder="e.g. 250000.00"
+    [attr.aria-invalid]="errors.has('insuredValue')"
+    aria-describedby="insuredValue-error"
+  />
+  <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'insuredValue' }" />
+
+  <label for="startDate">Start date</label>
+  <input
+    id="startDate"
+    type="date"
+    formControlName="startDate"
+    [attr.aria-invalid]="errors.has('startDate')"
+    aria-describedby="startDate-error"
+  />
+  <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'startDate' }" />
+
+  <label for="createdBy">Your name</label>
+  <input
+    id="createdBy"
+    formControlName="createdBy"
+    autocomplete="name"
+    [attr.aria-invalid]="errors.has('createdBy')"
+    aria-describedby="createdBy-error"
+  />
+  <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'createdBy' }" />
+
+  <button type="submit" [disabled]="submitting()">
+    {{ submitting() ? 'Creating…' : 'Create quote' }}
+  </button>
+</form>
+
+<ng-template #fieldError let-name>
+  <div class="field-error" [id]="name + '-error'" aria-live="polite">
+    @for (message of errors.field(name); track $index) {
+      <p>{{ message }}</p>
+    }
+  </div>
+</ng-template>
