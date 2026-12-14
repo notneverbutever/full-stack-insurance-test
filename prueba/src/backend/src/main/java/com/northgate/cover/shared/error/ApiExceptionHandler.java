@@ -52,6 +52,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		return problem;
 	}
 
+	@ExceptionHandler(FieldValidationException.class)
+	ResponseEntity<Object> handleFieldValidation(FieldValidationException ex, WebRequest request) {
+		return validationProblem(ex, new HttpHeaders(), HttpStatus.BAD_REQUEST, request, ex.errors());
+	}
+
 	@ExceptionHandler(Exception.class)
 	ProblemDetail handleUnexpected(Exception ex) {
 		log.error("Unexpected error", ex);

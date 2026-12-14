@@ -13,6 +13,7 @@ public final class ErrorCode {
 	public static final String NOT_ACCEPTABLE = "NOT_ACCEPTABLE";
 	public static final String CONFLICT = "CONFLICT";
 	public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
+	public static final String DEMO_CLOCK_DISABLED = "DEMO_CLOCK_DISABLED";
 
 	private ErrorCode() {
 	}

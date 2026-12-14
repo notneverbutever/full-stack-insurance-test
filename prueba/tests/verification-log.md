@@ -169,6 +169,7 @@ One defect found (nginx 60 s wait, see T0.6), fixed and retested.
 | T1.6 | 3 frontend | S1.6 "Try it" through the form in a real browser | Pass | — |
 | T1.7 | 6 backend (integration), 9 frontend | Quote list used in a real browser: open, page, open a quote | Pass | — |
 | T1.8 | 3 backend (integration), 6 frontend | S1.4 "Try it" in a real browser; filter count cross-checked in SQL | Pass | — |
+| T1.9 | 14 backend (unit, integration), 9 frontend | Quote moved to Expired with the banner in a real browser; restart and demo clock off | Pass | 1 bug found by the tests (banner form did not submit), fixed |
 
 ### T1.1 — Same premium for every business type and insured value (S1.1)
 
@@ -430,3 +431,42 @@ The filter keeps quotes that need review, are still valid (D9) and start today o
 | Click **Needs review** | `/quotes?filter=needs-review`: 7 quotes, all "Needs review"; "Try Big Ltd" shown, "Try Small Ltd" not (screenshot checked) |
 | Click **All quotes** | Back to `/quotes`, full list |
 | Cross-check in SQL | 8 quotes need review; 7 meet the filter. The one left out (quote 7) starts 13 Dec 2026, which had passed: excluded by D19, as intended |
+
+### T1.9 — A quote can be shown as Expired in the browser without waiting 30 days (D29, proposal T1)
+
+The business clock can be moved forward by whole days when `NORTHGATE_DEMO_CLOCK=true` (default `false`, `true` in Compose). Every rule reads the same clock, so dates, validity and new quotes all follow (OS6).
+
+**Automated, backend** (`./mvnw verify`: 134 tests, 0 failures):
+
+| Check | Test | Result |
+|---|---|---|
+| Moves today and the recording time forward by whole days; moves again from the moved date; never back or to the same day; clearing returns to the real date | `BusinessClockTests` (4) | Pass |
+| Moving changes today for everyone; demo clock off → 409 `DEMO_CLOCK_DISABLED` even with no date (409 before 400); today or earlier → "Demo date must be after 10 Mar 2027." under `today`; no date → "Demo date is required." | `StatusServiceTests` (+4) | Pass |
+| Status says `demoClockEnabled: false` by default; `PUT` refused with 409 problem+json | `StatusIntegrationTests` (+1) | Pass |
+| With the demo clock on, on PostgreSQL: status says `true`; a quote created 10 Mar 2027 (last valid 8 Apr) is Open when moved to 8 Apr and Expired, in detail and list, when moved to 9 Apr; after moving, the start-date window and new quotes use the moved date; today/earlier, missing and malformed dates refused under `today` | `DemoDateIntegrationTests` (5) | Pass |
+
+**Automated, frontend** (`ng test`: 53 tests, 0 failures; `demo-date-banner.spec.ts` 7, `status.service.spec.ts` +2):
+
+| Check | Result |
+|---|---|
+| Banner shows "business date is 10 Mar 2027"; the date picker starts at the next day | Pass |
+| No banner when the demo clock is off or the status cannot be read | Pass |
+| Moving sends the date and reloads the page so every screen uses it | Pass |
+| A refusal is shown next to the date (`aria-invalid`), no reload; an empty date is caught before calling the API | Pass |
+| Day after across month, leap-year and year ends | Pass |
+| `GET /api/status`, `PUT /api/demo/today` | Pass |
+
+**Bug found by the tests:** the banner's form used `(ngSubmit)` without a `[formGroup]`, so the button did nothing. Fixed with a form group.
+
+**Manual, real browser** (running stack, real date 14 Dec 2026; quote 16 last valid on 12 Jan 2027):
+
+| Step | Result |
+|---|---|
+| Open `/quotes/16` | Banner "Demo date: business date is 14 Dec 2026"; quote "Open" |
+| Move to 1 Dec 2026 | Refused next to the date: "Demo date must be after 14 Dec 2026."; date unchanged |
+| Move to 12 Jan 2027 (last valid day) | Page reloads: banner 12 Jan 2027; quote still "Open" |
+| Move to 13 Jan 2027 | Banner 13 Jan 2027; quote "Expired" (screenshot checked); Quotes list shows only "Expired" |
+| Restart the backend | `today` back to 14 Dec 2026 (memory only, as proposed in T1) |
+| `NORTHGATE_DEMO_CLOCK=false` | Status `demoClockEnabled: false`; `PUT /api/demo/today` → 409 `DEMO_CLOCK_DISABLED` with its message |
+
+**Not in T1.9 (by design):** an expired quote cannot be issued (S2.1, Epic 2); expired policies and the Expired filter (Epic 3, T3.2) use the same banner. Proposal T1 (memory only, reset on restart) is still to be confirmed.

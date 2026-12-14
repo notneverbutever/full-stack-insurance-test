@@ -9,7 +9,13 @@ describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes), { provide: StatusService, useValue: { check: () => of('connected') } }],
+      providers: [
+        provideRouter(routes),
+        {
+          provide: StatusService,
+          useValue: { check: () => of('connected'), status: () => of({ demoClockEnabled: false }) },
+        },
+      ],
     }).compileComponents();
   });
 
@@ -35,7 +41,9 @@ describe('App', () => {
   it('home page shows placeholders for Quotes and Policies', async () => {
     const page = await renderAt('/');
     expect(page.querySelector('h1')?.textContent).toContain('Northgate Cover');
-    const sections = Array.from(page.querySelectorAll('.card h2')).map((h) => h.textContent?.trim());
+    const sections = Array.from(page.querySelectorAll('.card h2')).map((h) =>
+      h.textContent?.trim(),
+    );
     expect(sections).toEqual(['Quotes', 'Policies']);
   });
 

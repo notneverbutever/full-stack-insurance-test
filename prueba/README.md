@@ -67,6 +67,7 @@ What was tested for each task, with results: [`tests/verification-log.md`](tests
 | `SERVER_PORT` | backend | `8080` |
 | `NORTHGATE_REVIEW_LIMIT` | backend | `500000.00`: quotes with an insured value above it need review. Steps to change it: [API contract §11](especificacion/api-contract.html#review-limit) |
 | `NORTHGATE_TIME_ZONE` | backend | `UTC`: the zone that defines "today" for every agent and rule |
+| `NORTHGATE_DEMO_CLOCK` | backend | `false` (`true` in Compose): shows the demo-date banner, which moves "today" forward so expired quotes and policies can be shown (D29). Held in memory: restarting the backend returns to the real date |
 | `FRONTEND_PORT` | frontend (Compose) | `8080` |
 | `DB_PORT` | db (Compose) | `5432` |
 

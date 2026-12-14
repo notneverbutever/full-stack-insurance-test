@@ -153,7 +153,7 @@
   <tr><td><code>responsibilityConfirmed</code></td><td>You must confirm that this action is correct and that you accept responsibility for it.</td><td>D12, S2.2 AC3 (must be <code>true</code>)</td></tr>
   <tr><td><code>reason</code></td><td>Reason is required. · Reason must be at most 1,000 characters.</td><td>D13, S2.2 AC5. The 1,000 limit is technical only (keeps records readable); it is not a business rule.</td></tr>
   <tr><td><code>decision</code></td><td>Decision must be Approve or Decline.</td><td>S6.1 AC1</td></tr>
-  <tr><td><code>today</code></td><td>Demo date must be after 10 Mar 2027.</td><td>D29 (forward only) <span class="tag warn">T1</span></td></tr>
+  <tr><td><code>today</code></td><td>Demo date is required. · Demo date must be after 10 Mar 2027.</td><td>D29 (forward only) <span class="tag warn">T1</span></td></tr>
   <tr><td><code>page</code></td><td>Page must be 0 or more.</td><td>D14</td></tr>
   <tr><td>any field, value of the wrong type</td><td>[Label] must be a number. · [Label] must be a valid date. · [Label] must be one of: [labels]. (e.g. "Business type must be one of: Office, Retail shop, Restaurant, Workshop.")</td><td>§2.2; label taken from the field name</td></tr>
 </table>
@@ -214,13 +214,14 @@ Content-Type: application/problem+json
   "demoClockEnabled": true,    // NORTHGATE_DEMO_CLOCK (D29)
   "reviewLimit": "500000.00"   // NORTHGATE_REVIEW_LIMIT (D2, D4)
 }</code></pre>
-<div class="note">Built so far: <code>status</code>, <code>database</code> (T0.2), <code>today</code> (T1.2), <code>reviewLimit</code> (T1.5). <code>demoClockEnabled</code> arrives with T1.9.</div>
+<div class="note">Built so far: <code>status</code>, <code>database</code> (T0.2), <code>today</code> (T1.2), <code>reviewLimit</code> (T1.5), <code>demoClockEnabled</code> (T1.9).</div>
 
 <h3 id="put-demo-today"><span class="method put">PUT</span> <code>/api/demo/today</code> <span class="tag warn">T1</span></h3>
 <p>Moves the business date forward so expired quotes and policies can be shown in the browser (D29). Allowed only when <code>NORTHGATE_DEMO_CLOCK=true</code> (default <code>false</code>; <code>true</code> in Compose). Every agent and rule then uses the new date (OS6).</p>
 <pre><code>Request:  { "today": "2027-04-09" }
 Response: 200, Status (as above, with the new "today")</code></pre>
 <p>Errors: <code>409 DEMO_CLOCK_DISABLED</code>; <code>400 VALIDATION_FAILED</code> on <code>today</code> when it is not later than the current business date (forward only, so recorded dates never lie in the future).</p>
+<div class="note">Built in T1.9: moves by whole days and time keeps running from there; <code>409</code> is checked before the date (§2 order), so a disabled demo clock answers <code>409</code> even for a bad body. The UI shows a demo-date banner only when <code>demoClockEnabled</code> is true, and reloads the page after a move so every screen uses the new date.</div>
 <div class="note pending">Proposed (T1): the demo date is held in the backend's memory. Restarting the backend returns to the real date, which can be earlier than dates already recorded at the demo date. Acceptable for a demo; to be confirmed.</div>
 
 <!-- ============================================================ -->

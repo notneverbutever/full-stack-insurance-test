@@ -28,6 +28,8 @@ services:
       # Review limit (D4): change it in prueba/.env, then docker compose up -d backend (api-contract.html §11)
       NORTHGATE_REVIEW_LIMIT: ${NORTHGATE_REVIEW_LIMIT:-500000.00}
       NORTHGATE_TIME_ZONE: ${NORTHGATE_TIME_ZONE:-UTC}
+      # Demo date (D29): lets the banner move "today" forward to show expiry; held in memory, reset on restart
+      NORTHGATE_DEMO_CLOCK: ${NORTHGATE_DEMO_CLOCK:-true}
     depends_on:
       db:
         condition: service_healthy

@@ -22,7 +22,7 @@ class StatusControllerTests {
 
 	@Test
 	void reportsDatabaseDownWithSuccessResponse() throws Exception {
-		given(statusService.current()).willReturn(StatusResponse.of(ComponentStatus.DOWN, java.time.LocalDate.of(2027, 3, 10), "500000.00"));
+		given(statusService.current()).willReturn(StatusResponse.of(ComponentStatus.DOWN, java.time.LocalDate.of(2027, 3, 10), false, "500000.00"));
 
 		mvc.perform(get("/api/status"))
 			.andExpect(status().isOk())
